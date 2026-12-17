@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Incidentes DVEN · Seguimiento de medidas correctivas</title>
+<link rel="icon" href="logo_codelco_ventanas.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--or:#E55302;--te:#0098AA;--tet:#E6F4F6;--ye:#F4AA00;--ink:#1C2B33;--mu2:#5F6B73;--mut:#6b767d;--bg:#F6F7F8;--bd:#E8EBED;--line:#e1e6e8;--soft:#F5F7F8;
+ --ok:#1E9A4A;--okp:#D7F0DF;--okt:#1B5E34;--no:#D32F2F;--nop:#F8D7D6;--not:#9B1C1C;--gr:#8A99A3;--grp:#ECEFF1;--grt:#55606A;--yep:#FFF1CC;--yet:#7A5400;
+ --sh:0 1px 2px rgba(28,43,51,.04),0 10px 30px rgba(28,43,51,.06)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 12.5px/1.35 Montserrat,Arial,sans-serif}
+button,input,select,textarea{font-family:inherit;color:inherit;font-size:inherit}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid var(--ye);outline-offset:2px}
+[hidden]{display:none!important}
+/* franja y riel */
+.tri{position:fixed;top:0;left:0;right:0;height:4px;display:flex;z-index:45}.tri i{display:block}
+.tri i:nth-child(1){flex:58;background:var(--or)}.tri i:nth-child(2){flex:31;background:var(--te)}.tri i:nth-child(3){flex:38;background:var(--ye)}
+.rail{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:44;background:var(--ink);border-radius:28px;padding:10px 7px;display:flex;flex-direction:column;gap:3px;box-shadow:0 18px 44px rgba(28,43,51,.28);width:58px}
+.rb{display:flex;align-items:center;height:44px;border-radius:22px;border:0;background:none;color:#AEB8BE;padding:0 13px;position:relative;cursor:pointer;transition:background .2s,color .2s}
+.rb:hover{background:rgba(255,255,255,.08);color:#fff}.rb.on{background:#fff;color:var(--ink)}.rb.on svg{color:var(--or)}
+.rb .lb{position:absolute;left:54px;top:50%;transform:translate(-6px,-50%);background:var(--ink);color:#fff;font:600 12px Montserrat;padding:7px 12px;border-radius:10px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;box-shadow:0 8px 24px rgba(28,43,51,.25);text-align:left}
+.rb .lb::before{content:'';position:absolute;left:-5px;top:50%;width:10px;height:10px;background:var(--ink);transform:translateY(-50%) rotate(45deg);border-radius:2px}
+.rb .lb small{display:block;font-size:10px;font-weight:500;color:#AEB8BE}
+.rb:hover .lb,.rb:focus-visible .lb{opacity:1;transform:translate(0,-50%)}
+.rail hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 8px;width:auto}
+/* cabecera */
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:22px max(1.6vw,16px) 12px 92px;background:rgba(246,247,248,.92);backdrop-filter:blur(10px)}
+.brand{display:flex;align-items:center;gap:18px;flex:none}.brand img{height:36px;width:auto}
+.bsep{width:1px;height:30px;background:#C9D1D6;flex:none}
+.bt b{font:800 15px/1.1 Montserrat;display:block;color:var(--ink)}.bt small{display:block;font:600 10px Montserrat;color:var(--mu2)}
+.kp{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.kp button{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);background:#fff;border-radius:999px;padding:4px 14px 4px 6px;min-height:42px;box-shadow:var(--sh);cursor:pointer;text-align:left}
+.kp button:hover{border-color:var(--or)}
+.kp .kn{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:6px 9px}
+.kp b{font:800 14px/1 Montserrat}.kp .kt{font:600 10px/1.15 Montserrat;color:var(--mu2)}
+.kp .or b{color:var(--or)}.kp .te b{color:var(--te)}.kp .rd b{color:var(--no)}
+.live{display:inline-flex;align-items:center;gap:6px;background:#fff;color:var(--mu2);border:1px solid var(--bd);box-shadow:var(--sh);font:600 10.5px Montserrat;padding:6px 12px;border-radius:20px}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#C9D1D6}
+.live.ok::before{background:var(--ok);box-shadow:0 0 0 3px rgba(30,154,74,.2)}.live.err::before{background:var(--ye)}
+.d{flex:none;width:9px;height:9px;border-radius:50%;display:inline-block}
+/* página */
+.page{min-height:calc(100vh - 70px);padding:4px max(1.6vw,16px) 30px 92px}
+.hrow{display:flex;align-items:flex-end;gap:16px;margin:8px 0 18px;flex-wrap:wrap}
+.hrow h1{font:700 clamp(24px,2.6vw,32px)/1.05 Montserrat;letter-spacing:-.02em;margin:0;color:var(--ink)}
+.hrow h1 small{display:block;font:600 12px Montserrat;color:var(--mu2);letter-spacing:0;margin-bottom:5px}
+.hact{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+footer{color:var(--mu2);font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:20px 0 0;margin-top:24px;border-top:1px solid var(--bd)}
+.cd{background:#fff;border:1px solid var(--bd);border-radius:22px;padding:20px;box-shadow:var(--sh);position:relative;animation:up .45s cubic-bezier(.2,.8,.2,1) both;display:flex;flex-direction:column}
+.cd.dk{background:var(--ink);color:#fff;border-color:var(--ink)}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+.ch{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.ch h3{margin:0;font:700 15px Montserrat}.ch p{margin:3px 0 0;font-size:11px;color:var(--mu2)}.dk .ch p{color:#9FB0B9}
+.tag{font:700 10px Montserrat;border-radius:999px;padding:4px 10px;border:1px solid var(--bd);background:#fff;white-space:nowrap;color:var(--ink)}
+.dk .tag{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);color:#fff}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;min-height:44px;padding:8px 20px;background:var(--or);color:#fff;font:700 12.5px Montserrat;cursor:pointer;box-shadow:0 6px 16px rgba(229,83,2,.3);transition:transform .2s;text-decoration:none;white-space:nowrap}
+.cta:hover{transform:translateY(-1px)}.cta:disabled{opacity:.5;cursor:default;transform:none}
+.cta.wide{width:100%;margin-top:14px}
+.cta.lt{background:var(--ink);box-shadow:0 6px 16px rgba(28,43,51,.25)}
+.cta.te{background:var(--te);box-shadow:0 6px 16px rgba(0,152,170,.25)}
+.cta.ghost{background:transparent;border:1px solid rgba(255,255,255,.35);box-shadow:none}.cta.ghost:hover{background:rgba(255,255,255,.08)}
+.cta.ghost2{background:#fff;color:var(--ink);border:1px solid var(--bd);box-shadow:var(--sh)}.cta.ghost2:hover{border-color:var(--or)}
+.cta.sm{min-height:40px;font-size:12px;padding:6px 18px}
+.cta.danger{background:#fff;color:var(--no);border:1px solid #f0b7b1;box-shadow:none}.cta.danger:hover{background:#fff5f4}
+.ctas{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}.ctas .cta{flex:1 1 200px;margin-top:14px}
+/* inicio */
+.hg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
+.hg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}
+.nx{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.nx button{display:flex;gap:12px;align-items:center;border:0;background:none;color:#fff;text-align:left;padding:8px;border-radius:12px;transition:background .2s;min-height:52px;cursor:pointer}
+.nx button:hover{background:rgba(255,255,255,.07)}
+.nx .av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:800 13px Montserrat;color:#fff;background:var(--te)}
+.nx .nt{flex:1}.nx b{font:700 12px/1.25 Montserrat;display:block;text-transform:uppercase}.nx small{display:block;font-size:10.5px;color:#9FB0B9;line-height:1.3}
+.minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:6px}
+.mini{border:1px solid var(--bd);border-radius:16px;padding:8px 6px 10px;text-align:center;background:#fff;transition:transform .2s,box-shadow .2s,border-color .2s;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.mini:hover{transform:translateY(-3px);box-shadow:var(--sh);border-color:var(--ag)}
+.mini .dw{position:relative;display:block;width:100%;max-width:100px;margin:0 auto}.mini svg{width:100%;height:auto;display:block}
+.mini .v{position:absolute;left:0;right:0;top:50%;transform:translateY(-55%);font:700 16px Montserrat;letter-spacing:-.02em;color:var(--ink)}
+.mini .n{display:block;font:700 10px/1.25 Montserrat;margin-top:-4px;color:var(--te)}.mini .p{display:block;font-size:10px;color:var(--mu2);line-height:1.3;margin-top:2px}
+.big{font:800 34px/1 Montserrat;letter-spacing:-.02em}.bigs{font-size:11px;color:var(--mu2);margin-top:4px}
+.pl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.pl li button{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--bd);background:#fff;border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left;font-size:11.5px}
+.pl li button:hover{border-color:var(--or)}.pl .fn{font:800 12px Montserrat;color:var(--te);min-width:26px}.pl .em{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* chips */
+.st{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:700 10px/1.1 Montserrat;padding:4px 9px;border-radius:999px;white-space:nowrap;letter-spacing:.01em}
+.st.ok{background:var(--ok);color:#fff}.st.no{background:var(--no);color:#fff}.st.ye{background:var(--ye);color:var(--ink)}.st.gr{background:var(--gr);color:#fff}
+.st.okp{background:var(--okp);color:var(--okt)}.st.nop{background:var(--nop);color:var(--not)}.st.grp{background:var(--grp);color:var(--grt)}.st.yep{background:var(--yep);color:var(--yet)}
+.st.ctp{background:var(--no);color:#fff}.st.stp{background:var(--ye);color:var(--ink)}.st.io{background:var(--gr);color:#fff}
+.st.ln{background:#fff;border:1px solid var(--bd);color:var(--mu2)}
+/* filtros */
+.fb{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
+.fb label{display:flex;flex-direction:column;gap:4px;font:600 10px Montserrat;color:var(--mu2)}
+.fb select,.fb input{min-height:38px;border:1px solid var(--bd);border-radius:10px;background:#fff;padding:0 10px;font:600 11.5px Montserrat;color:var(--ink);box-shadow:var(--sh);min-width:150px;max-width:260px}
+.fb select.on,.fb input.on{border-color:var(--te);background:var(--tet);color:#05606B}
+.fb input[type=search]{min-width:240px}
+.fb .lnk{border:0;background:none;color:var(--te);font:700 11px Montserrat;cursor:pointer;padding:8px 4px;text-decoration:underline}
+.cnt{font:600 11px Montserrat;color:var(--mu2);margin-left:auto;align-self:center}
+/* tabla eventos */
+.vtw{background:#fff;border:1px solid var(--bd);border-radius:22px;box-shadow:var(--sh);overflow:auto}
+table.vt{width:100%;border-collapse:separate;border-spacing:0;min-width:1240px}
+.nw{white-space:nowrap}
+.vt th{font:700 9.5px/1.25 Montserrat;letter-spacing:.05em;text-transform:uppercase;color:var(--mu2);text-align:left;padding:12px 8px 10px;border-bottom:2px solid #cfd7da;position:sticky;top:0;background:#fff;z-index:2;cursor:pointer;user-select:none;vertical-align:bottom}
+.vt th:hover{color:var(--or)}.vt th .ar{color:var(--or);margin-left:3px}
+.vt td{font:500 11.5px/1.3 Montserrat;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.vt tbody tr{cursor:pointer}.vt tbody tr:hover td{background:#F8FAFB}
+.vt td.n{font:800 17px/1 Montserrat;color:var(--te);text-align:center}
+.vt td.ds{font-size:10.5px;color:#3C4A52;max-width:460px}.vt td.ds div{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-transform:uppercase}
+.vt td.c{text-align:center}
+.bar{display:flex;align-items:center;gap:8px;min-width:100px}.bar .sb{flex:1;height:8px;border-radius:5px;background:#EEF1F2;overflow:hidden}.bar .sb i{display:block;height:100%;border-radius:5px}
+.bar b{font:800 12px Montserrat;min-width:36px;text-align:right}
+.open{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--bd);background:#fff;color:var(--te);border-radius:8px;padding:5px 10px;font:700 11px Montserrat;cursor:pointer;white-space:nowrap}
+.open:hover{border-color:var(--or);color:var(--or)}
+/* ficha */
+.fh{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fnum{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--te);color:#fff;font:800 24px Montserrat;flex:none;box-shadow:0 8px 20px rgba(0,152,170,.25)}
+.sec{margin-bottom:16px}
+.sbar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:7px 14px;border-radius:10px;color:#fff;font:800 11.5px/1.2 Montserrat;letter-spacing:.05em;text-transform:uppercase;background:linear-gradient(90deg,#007C8C,#0098AA)}
+.sbar small{margin-left:auto;font:600 10.5px Montserrat;letter-spacing:0;text-transform:none;opacity:.9}
+.gr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.gr4{display:grid;grid-template-columns:1.3fr 1fr 1.1fr 1.3fr;gap:12px 16px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld>span{font:600 10px Montserrat;color:var(--mu2)}.fld>span em{font-style:normal;color:var(--or)}
+.fld input,.fld select,.fld textarea{width:100%;min-height:40px;border:1px solid #D5DCE0;border-radius:10px;background:#fff;padding:8px 11px;font:600 12px/1.35 Montserrat;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.fld textarea{min-height:92px;resize:vertical}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:0;border-color:var(--te);box-shadow:0 0 0 3px rgba(0,152,170,.15)}
+.fld .ro{min-height:40px;border:1px dashed #D5DCE0;border-radius:10px;padding:10px 11px;font:600 12px Montserrat;color:var(--mu2);background:var(--soft)}
+.up{text-transform:uppercase}
+.fld.miss input,.fld.miss select,.fld.miss textarea{border-color:#F0B7B1;background:#FFF8F7}
+select.sv.okp{background:var(--okp);color:var(--okt);border-color:#BFE3CB}select.sv.nop{background:var(--nop);color:var(--not);border-color:#F0B7B1}select.sv.grp{background:var(--grp);color:var(--grt)}
+select.sv.ctp{background:var(--no);color:#fff;border-color:var(--no)}select.sv.stp{background:var(--ye);color:var(--ink);border-color:var(--ye)}select.sv.io{background:var(--gr);color:#fff;border-color:var(--gr)}
+select.sv{font-weight:800!important;text-align:center}
+.ant{display:flex;flex-direction:column;gap:8px}
+.al{display:grid;grid-template-columns:minmax(220px,1.1fr) minmax(150px,.75fr) minmax(0,1.6fr);gap:14px;align-items:end;background:var(--soft);border:1px solid var(--bd);border-radius:14px;padding:12px 14px}
+.al .it{display:flex;align-items:center;gap:10px;font:800 11.5px/1.25 Montserrat;color:var(--ink);text-transform:uppercase;align-self:center}
+.al .it b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font:800 12px Montserrat;flex:none}
+.al .ex{display:grid;grid-template-columns:1fr 1fr;gap:12px}.al .ex.one{grid-template-columns:1fr}
+.msum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 12px;font:600 11.5px Montserrat;color:var(--mu2)}
+table.mt{width:100%;border-collapse:separate;border-spacing:0 6px;min-width:1340px;table-layout:fixed}
+.mt th{font:700 9.5px Montserrat;letter-spacing:.05em;text-transform:uppercase;color:var(--mu2);text-align:left;padding:0 6px 2px}
+.mt td{padding:0 4px;vertical-align:top}
+.mt td:first-child{font:800 15px Montserrat;color:var(--te);text-align:center;padding-top:10px;width:34px}
+.mt textarea,.mt input,.mt select{width:100%;min-height:40px;border:1px solid #D5DCE0;border-radius:10px;background:#fff;padding:8px 9px;font:600 11.5px/1.35 Montserrat;color:var(--ink);resize:vertical}
+.mt textarea{min-height:52px}
+.mt textarea:focus,.mt input:focus,.mt select:focus{outline:0;border-color:var(--te);box-shadow:0 0 0 3px rgba(0,152,170,.15)}
+.mt select.me.Realizada{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:800}.mt select.me.EnProceso{background:var(--ye);color:var(--ink);border-color:var(--ye);font-weight:800}.mt select.me.SinEvidencia{background:var(--or);color:#fff;border-color:var(--or);font-weight:800}
+.mt tr.miss textarea,.mt tr.miss input,.mt tr.miss select{border-color:#F0B7B1}
+.sit{display:inline-block;margin-top:8px;font:700 10.5px Montserrat;padding:5px 9px;border-radius:8px;white-space:nowrap}
+.sit.ok{background:var(--tet);color:#05606B}.sit.ven{background:var(--nop);color:var(--not)}.sit.hoy{background:var(--yep);color:var(--yet)}.sit.pr{background:var(--soft);color:var(--mu2)}
+.del{border:1px solid var(--bd);background:#fff;border-radius:9px;width:34px;height:34px;display:grid;place-items:center;cursor:pointer;color:var(--mu2);margin-top:4px}.del:hover{color:var(--no);border-color:#f0b7b1}.del svg{width:15px;height:15px}
+.addm{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:4px;border:1.5px dashed #9fc9ce;background:#f7fbfb;color:var(--te);border-radius:12px;padding:10px;font:700 12px Montserrat;cursor:pointer}.addm:hover{border-color:var(--or);color:var(--or)}
+.pie{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;font:700 12px Montserrat}
+.pie.ok{background:var(--okp);color:var(--okt)}.pie.no{background:var(--nop);color:var(--not)}
+.meta{font:500 11px Montserrat;color:var(--mu2)}
+.savebar{position:sticky;bottom:12px;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:10px 12px 10px 18px;background:var(--ink);color:#fff;border-radius:18px;box-shadow:0 14px 34px rgba(28,43,51,.3)}
+.savebar .msg{font:600 12px Montserrat;flex:1}.savebar .msg b{color:var(--ye)}
+/* panel */
+.kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.kt2{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:12px 14px;box-shadow:var(--sh);border-top:4px solid var(--c,var(--te))}
+.kt2 small{display:block;font:700 9.5px Montserrat;letter-spacing:.05em;text-transform:uppercase;color:var(--mu2)}
+.kt2 b{display:block;font:800 26px/1.15 Montserrat;color:var(--c,var(--ink));margin:4px 0 2px}.kt2 span{font-size:10.5px;color:var(--mu2)}
+.pg2{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);gap:18px;margin-bottom:18px}
+.pg2b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+.donut{display:flex;align-items:center;gap:20px;flex-wrap:wrap}.donut svg{width:190px;height:190px;flex:none}
+.lg{display:flex;flex-direction:column;gap:8px;font:600 12px Montserrat}.lg span{display:flex;align-items:center;gap:8px}.lg b{font-weight:800}
+.lg2{display:flex;gap:14px;flex-wrap:wrap;font:600 11px Montserrat;color:var(--mu2);margin-top:6px}.lg2 span{display:flex;align-items:center;gap:6px}
+.bars svg{width:100%;height:auto;display:block}
+table.ct{width:100%;border-collapse:collapse}
+.ct th{font:700 9.5px Montserrat;letter-spacing:.05em;text-transform:uppercase;color:var(--mu2);text-align:left;padding:6px 8px;border-bottom:2px solid #cfd7da}
+.ct td{font:600 11.5px Montserrat;padding:7px 8px;border-bottom:1px solid var(--line)}.ct td.nw{white-space:nowrap}.ct td.r{text-align:right}
+.adh{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.al2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.lh{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;font:800 11.5px Montserrat;letter-spacing:.04em;margin-bottom:8px}
+.lh.no{background:var(--nop);color:var(--not)}.lh.ok{background:var(--okp);color:var(--okt)}
+.empty{padding:16px;text-align:center;color:var(--mu2);font-size:11.5px;border:1px dashed var(--bd);border-radius:12px}
+/* login */
+#login{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(circle at 20% 10%,#fff 0,#F6F7F8 55%,#E9EDEF 100%);padding:20px}
+.lgc{width:min(420px,100%);background:#fff;border:1px solid var(--bd);border-radius:26px;box-shadow:0 24px 60px rgba(28,43,51,.14);padding:30px 30px 26px;display:flex;flex-direction:column;gap:14px}
+.lgc img{height:40px;width:auto;align-self:flex-start}
+.lgc h2{margin:6px 0 0;font:800 22px/1.15 Montserrat;letter-spacing:-.01em}.lgc p{margin:0;color:var(--mu2);font-size:12px}
+.lgc .err{color:var(--no);font:700 12px Montserrat;min-height:16px}
+/* historial */
+#lgs{position:fixed;inset:0;background:rgba(19,50,79,.18);z-index:60}
+#lgd{position:fixed;top:0;right:0;bottom:0;width:min(470px,100%);background:#fff;box-shadow:-14px 0 34px rgba(19,50,79,.25);z-index:61;display:flex;flex-direction:column}
+.lgh{display:flex;align-items:flex-start;gap:10px;padding:18px 18px 14px;background:var(--ink);color:#fff;border-bottom:4px solid var(--ye)}.lgh h2{margin:0;font:800 16px Montserrat}.lgh p{margin:3px 0 0;font:500 11.5px Montserrat;color:#b9cddb}
+.lgx{margin-left:auto;border:0;background:none;cursor:pointer;font-size:26px;line-height:1;color:#fff;padding:0 4px}
+.lgb{flex:1;overflow-y:auto;padding:4px 18px 18px}
+.lgday{position:sticky;top:0;background:#fff;font:800 10.5px Montserrat;letter-spacing:.06em;text-transform:uppercase;color:#5f7380;padding:12px 0 6px;border-bottom:1px solid #eef2f4;z-index:1}
+.lgi{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid #f0f3f5}
+.lgic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff}.lgic svg{width:16px;height:16px}
+.lgic.crear{background:#1f9d55}.lgic.editar{background:var(--te)}.lgic.eliminar{background:#d64545}.lgic.carga{background:var(--gr)}
+.lgti{font:700 12.5px Montserrat;color:var(--ink);display:flex;gap:8px;align-items:baseline}.lgti time{margin-left:auto;font:500 10.5px Montserrat;color:#7b8b95;white-space:nowrap}
+.lgd1{font:500 11.5px/1.4 Montserrat;color:#37424a;margin-top:3px;overflow-wrap:anywhere}.lgd1 s{color:#9aa7ae}
+.lgd1 a{color:var(--te);font-weight:700;cursor:pointer;text-decoration:underline}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:#fff;font:600 12.5px Montserrat;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:90;box-shadow:0 10px 30px rgba(28,43,51,.3)}
+.toast.on{opacity:1;transform:translate(-50%,0)}.toast.err{background:var(--no)}
+.modal{position:fixed;inset:0;z-index:95;background:rgba(19,50,79,.28);display:grid;place-items:center;padding:20px}
+.modal .cd{width:min(480px,100%);gap:12px}.modal h3{margin:0;font:800 17px Montserrat}.modal p{margin:0;color:var(--mu2);font-size:12.5px}
+.modal .ctas .cta{margin-top:6px}
+.loading{padding:60px;text-align:center;color:var(--mu2);font:600 13px Montserrat}
+@media (max-width:1200px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.pg2,.pg2b,.hg,.al2{grid-template-columns:1fr}.hg3{grid-template-columns:1fr}.gr4{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){
+ .rail{top:auto;bottom:10px;left:10px;right:10px;transform:none;flex-direction:row;width:auto;border-radius:22px;padding:6px;justify-content:space-around}
+ .rb .lb,.rail hr{display:none}
+ .top,.page{padding-left:14px}.page{padding-bottom:90px}.kp{display:none}
+ .gr3,.gr4,.al,.al .ex,.adh{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}
+}
+@media print{.rail,.top .kp,.live,.savebar,.hact,.tri{display:none!important}.page,.top{padding-left:10px}}
+</style>
+</head>
+<body>
+<div class="tri"><i></i><i></i><i></i></div>
+
+<div id="login">
+ <form class="lgc" id="lgf" autocomplete="on">
+  <img src="logo_codelco_ventanas.png" alt="Codelco Ventanas">
+  <div><h2>Incidentes DVEN</h2><p>Seguimiento de investigaciones y medidas correctivas · Dirección de Seguridad y Salud Ocupacional</p></div>
+  <label class="fld"><span>Contraseña de acceso</span><input type="password" id="lgpw" autocomplete="current-password" required></label>
+  <label class="fld"><span>Tu nombre (queda registrado en cada cambio que guardes)</span><input type="text" id="lgnm" autocomplete="name" placeholder="Ej.: Carlos Araya" required></label>
+  <div class="err" id="lgerr" role="alert"></div>
+  <button class="cta" type="submit" id="lgbtn">Entrar</button>
+ </form>
+</div>
+
+<nav class="rail" aria-label="Navegación principal">
+ <button type="button" class="rb" data-go="inicio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span class="lb">Inicio</span></button>
+ <button type="button" class="rb" data-go="eventos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span class="lb">Lista de eventos<small>Fichas Flash y medidas correctivas</small></span></button>
+ <button type="button" class="rb" data-go="nuevo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span class="lb">Agregar nuevo evento</span></button>
+ <button type="button" class="rb" data-go="panel"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="lb">Panel de indicadores<small>Medidas correctivas</small></span></button>
+ <button type="button" class="rb" data-go="adherencia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span class="lb">Verificación de adherencia<small>y calidad de la investigación</small></span></button>
+ <hr>
+ <button type="button" class="rb" data-hist><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lb">Últimas modificaciones</span></button>
+ <button type="button" class="rb" data-xls><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg><span class="lb">Descargar Excel</span></button>
+ <button type="button" class="rb" data-salir><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span class="lb">Salir</span></button>
+</nav>
+
+<header class="top">
+ <div class="brand"><img src="logo_codelco_ventanas.png" alt="Codelco Ventanas"><span class="bsep"></span><div class="bt"><b>Incidentes DVEN</b><small>División Ventanas · Dirección de Seguridad y Salud Ocupacional</small></div></div>
+ <div class="kp" id="kp"></div>
+ <span class="live" id="live">Conectando…</span>
+</header>
+
+<div class="page">
+ <div class="hrow"><h1 id="rt"></h1><div class="hact" id="hact"></div></div>
+ <main id="view"><div class="loading">Cargando…</div></main>
+ <footer><span>Dirección de Seguridad y Salud Ocupacional · División Ventanas</span><span>© 2026 Codelco Chile. Todos los derechos reservados</span></footer>
+</div>
+
+<div id="lgs" hidden></div>
+<aside id="lgd" role="dialog" aria-labelledby="lgt" hidden>
+ <div class="lgh"><div><h2 id="lgt">Últimas modificaciones</h2><p>Quién cambió qué y cuándo</p></div><button type="button" class="lgx" data-histx aria-label="Cerrar">×</button></div>
+ <div class="lgb" id="lgb"></div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="modal"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

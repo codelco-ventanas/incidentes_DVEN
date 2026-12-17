@@ -1,0 +1,549 @@
+/* Incidentes DVEN · seguimiento de investigaciones y medidas correctivas
+   Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
+   que validan la contraseña de acceso (ver supabase.sql). */
+'use strict';
+const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
+
+/* ---------------- listas (mismas del Excel) ---------------- */
+const DIRS = ['SUPERINTENDENCIA DE OPERACIONES', 'SUPERINTENDENCIA DE MANTENIMIENTO Y PROYECTOS', 'DIRECCIÓN DE SERVICIOS Y LOGÍSTICA', 'DIRECCIÓN DE ABASTECIMIENTO',
+  'CALIDAD Y BALANCE METALÚRGICO', 'DIRECCIÓN DE SEGURIDAD Y SALUD OCUPACIONAL', 'DIRECCIÓN DE GESTIÓN PERSONAS', 'DIRECCIÓN GESTIÓN COMUNITARIA',
+  'DIRECCIÓN DE COMUNICACIONES', 'DIRECCIÓN DE AMBIENTE Y TERRITORIO'];
+const ASESORES = ['JUDITH OLMOS FERRADA', 'VALERIA SOTO CONTRERAS', 'IAN VEGA MENDOZA', 'JAVIERA SÁEZ AHUMADA', 'PAULO LEMUS VILLALOBOS', 'SEBASTIÁN VILCHEZ',
+  'DIEGO VILLARROEL NAVARRO', 'ANDRÉS GUERRA CISTERNAS', 'FELIPE RUBILAR VERDEJO', 'FRANCHESCA HORMAZABAL FERNÁNDEZ'];
+/* Procedimiento 2.2.2: tipo → días hábiles para el informe */
+const TIPOS = [['ACCIDENTE FATAL O GRAVE', 20], ['EVENTO SIGNIFICATIVO CON LESIÓN', 15], ['EVENTO SIGNIFICATIVO SIN LESIÓN', 10],
+  ['REPORTE PREVENTIVO (RELEVANTE Y/O REPETITIVO)', 10], ['REPORTE PREVENTIVO', 3], ['ACCIDENTE CTP Y STP, SIN POTENCIAL DE FATALIDAD', 10],
+  ['INCIDENTE OPERACIONAL / DAÑO MATERIAL', 3]];
+const CLASIF = ['CTP', 'STP', 'INCIDENTE OPERACIONAL'];
+const CALIFS = ['EVENTO NO SIGNIFICATIVO', 'EVENTO SIGNIFICATIVO SIN LESIÓN', 'EVENTO SIGNIFICATIVO CON LESIÓN', 'SIN CALIFICACIÓN'];
+const METS = ['ICAM', 'ICAM ABREVIADO', 'DEFINICIÓN Y CIERRE DE ACCIONES', 'REPORTE PREVENTIVO', 'REPORTE DE PELIGRO', 'SIN INVESTIGACIÓN'];
+const L_NOTA = ['ENVIADA', 'PENDIENTE', 'NO APLICA'], L_ARBOL = ['ENTREGADO', 'PENDIENTE', 'NO APLICA'],
+  L_INF = ['ENTREGADO', 'PENDIENTE', 'NO APLICA'], L_CAL = ['REALIZADO', 'PENDIENTE', 'NO APLICA'];
+const L_MED = ['Realizada', 'En proceso', 'Sin evidencia'];
+const OKV = ['ENVIADA', 'ENTREGADO', 'REALIZADO'];
+/* Feriados Chile (días hábiles del plazo del informe) */
+const FERIADOS = new Set(['2026-01-01', '2026-04-03', '2026-04-04', '2026-05-01', '2026-05-21', '2026-06-21', '2026-06-29', '2026-07-16', '2026-08-15',
+  '2026-09-18', '2026-09-19', '2026-10-12', '2026-10-31', '2026-11-01', '2026-12-08', '2026-12-25',
+  '2027-01-01', '2027-03-26', '2027-03-27', '2027-05-01', '2027-05-21', '2027-06-21', '2027-06-28', '2027-07-16', '2027-08-15', '2027-09-17',
+  '2027-09-18', '2027-09-19', '2027-10-11', '2027-10-31', '2027-11-01', '2027-12-08', '2027-12-25']);
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const C = { te: '#0098AA', ye: '#F4AA00', or: '#E55302', gr: '#8A99A3', ok: '#1E9A4A', no: '#D32F2F', ink: '#1C2B33' };
+
+/* ---------------- utilidades ---------------- */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmt = iso => iso ? `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}` : '';
+const dias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+const pct = (a, b) => b ? a / b : null;
+const pctTxt = p => p == null ? '—' : Math.round(p * 100) + '%';
+const pcCol = p => p == null ? C.gr : p >= .9 ? C.ok : p >= .7 ? C.ye : C.or;
+function workday(iso, n) {
+  if (!iso || !n) return '';
+  const d = new Date(iso + 'T00:00:00Z');
+  while (n > 0) { d.setUTCDate(d.getUTCDate() + 1); const w = d.getUTCDay(), s = d.toISOString().slice(0, 10); if (w !== 0 && w !== 6 && !FERIADOS.has(s)) n--; }
+  return d.toISOString().slice(0, 10);
+}
+const plazoInforme = ev => { const t = TIPOS.find(x => x[0] === (ev.tipo || '').toUpperCase()); return t && ev.fecha ? workday(ev.fecha, t[1]) : ''; };
+const calidadDef = met => !met ? '' : (met === 'ICAM' || met === 'ICAM ABREVIADO') ? 'PENDIENTE' : 'NO APLICA';
+const clasifDef = t => !t ? '' : (t === 'INCIDENTE OPERACIONAL / DAÑO MATERIAL' || t === 'EVENTO SIGNIFICATIVO SIN LESIÓN' || t.startsWith('REPORTE')) ? 'INCIDENTE OPERACIONAL' : '';
+const stClass = v => !v ? '' : OKV.includes(v) ? 'okp' : v === 'PENDIENTE' ? 'nop' : 'grp';
+const clClass = v => v === 'CTP' ? 'ctp' : v === 'STP' ? 'stp' : v === 'INCIDENTE OPERACIONAL' ? 'io' : '';
+const clChip = v => v ? `<span class="st ${clClass(v)}">${esc(v === 'INCIDENTE OPERACIONAL' ? 'INC. OPERACIONAL' : v)}</span>` : '<span class="st ln">Sin clasificar</span>';
+const ICON = {
+  arrow: '<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  back: '<svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  save: '<svg class="i" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>',
+  trash: '<svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+  dl: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  open: '<svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>'
+};
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), err ? 6000 : 3000); }
+function modal(title, text, buttons) {
+  return new Promise(res => {
+    const m = $('#modal');
+    m.innerHTML = `<div class="modal"><div class="cd" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${text}</p><div class="ctas">${buttons.map((b, i) => `<button type="button" class="cta sm ${b.cls || ''}" data-i="${i}">${esc(b.t)}</button>`).join('')}</div></div></div>`;
+    m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { m.innerHTML = ''; res(buttons[+b.dataset.i].v); });
+    m.querySelector('[data-i]').focus();
+  });
+}
+
+/* ---------------- datos ---------------- */
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+let CLAVE = localStorage.getItem('inc_clave') || '', QUIEN = localStorage.getItem('inc_nombre') || '';
+let EV = [], MED = {}, LOADED = false;
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, { p_clave: CLAVE, ...args });
+  if (error) { if (error.code === '28000' || /acceso denegado/.test(error.message)) { salir(true); } throw error; }
+  return data;
+}
+async function cargar() {
+  const d = await rpc('inc_datos', {});
+  EV = d.eventos || []; MED = {};
+  (d.medidas || []).forEach(m => (MED[m.evento_id] = MED[m.evento_id] || []).push(m));
+  EV.forEach(e => { MED[e.id] = (MED[e.id] || []).sort((a, b) => a.orden - b.orden); });
+  LOADED = true; setLive(true);
+}
+function setLive(ok) { const l = $('#live'); l.className = 'live ' + (ok ? 'ok' : 'err'); l.textContent = ok ? 'En vivo' : 'Sin conexión'; }
+
+/* ---------------- cálculos por evento (equivalentes al Excel) ---------------- */
+const REQ = [['fecha', 'Fecha'], ['empresa', 'Empresa'], ['direccion', 'Dirección'], ['tipo', 'Tipo de incidente'], ['clasificacion', 'CTP / STP / Incidente operacional'],
+  ['asesor', 'Asesor'], ['responsable_inv', 'Responsable investigación'], ['descripcion', 'Descripción'], ['nota_estado', 'Nota interna / correo'],
+  ['arbol', 'Árbol de decisión'], ['calificacion', 'Calificación'], ['metodologia', 'Metodología'], ['informe_final', 'Informe final'], ['calidad', 'Verificación de adherencia']];
+const medVacia = m => !['medida', 'responsable', 'plazo', 'plazo_txt', 'obs'].some(k => (m[k] || '').toString().trim());
+const medIncompleta = m => !medVacia(m) && (!m.medida || !m.responsable || !m.estado || (!m.plazo && !m.plazo_txt));
+function situacion(m, hoy = hoyISO()) {
+  if (!m.medida) return null;
+  if (m.estado === 'Realizada') return { t: 'Cerrada', c: 'ok' };
+  if (m.plazo) { const d = dias(hoy, m.plazo); return d < 0 ? { t: `Vencida hace ${-d} día${d === -1 ? '' : 's'}`, c: 'ven', v: 1 } : d === 0 ? { t: 'Vence hoy', c: 'hoy' } : { t: `Vence en ${d} día${d === 1 ? '' : 's'}`, c: 'pr' }; }
+  return { t: 'Sin fecha de plazo', c: 'pr' };
+}
+function calc(e, meds) {
+  meds = (meds || []).filter(m => !medVacia(m));
+  const n = meds.length, r = meds.filter(m => m.estado === 'Realizada').length, p = meds.filter(m => m.estado === 'En proceso').length,
+    s = n - r - p, hoy = hoyISO(), venc = meds.filter(m => m.estado !== 'Realizada' && m.plazo && m.plazo < hoy).length;
+  const falta = REQ.filter(([k]) => !(e[k] || '').toString().trim()).map(x => x[1]);
+  if (!n) falta.push('Medidas correctivas');
+  const inc = meds.filter(medIncompleta).length; if (inc) falta.push(`${inc} medida${inc > 1 ? 's' : ''} incompleta${inc > 1 ? 's' : ''}`);
+  return { n, r, p, s, venc, cum: pct(r, n), estado: !n ? 'Sin medidas definidas' : r === n ? 'Cerrado' : 'Con pendientes', falta, completa: !falta.length };
+}
+const estChip = s => `<span class="st ${s === 'Cerrado' ? 'ok' : s === 'Con pendientes' ? 'ye' : 'gr'}">${esc(s)}</span>`;
+const infChip = v => v ? `<span class="st ${v === 'ENTREGADO' ? 'ok' : v === 'PENDIENTE' ? 'no' : 'grp'}">${esc(v)}</span>` : '<span class="st ln">—</span>';
+const fichaChip = c => `<span class="st ${c ? 'ok' : 'no'}">${c ? 'Completa' : 'Falta información'}</span>`;
+const barra = p => `<div class="bar"><div class="sb"><i style="width:${p == null ? 0 : Math.round(p * 100)}%;background:${pcCol(p)}"></i></div><b style="color:${pcCol(p)}">${pctTxt(p)}</b></div>`;
+const all = () => EV.map(e => ({ e, k: calc(e, MED[e.id]) }));
+
+/* ---------------- navegación ---------------- */
+let V = 'inicio', FORM = null;
+function ruta() {
+  const h = location.hash.replace(/^#\/?/, '');
+  if (/^flash\/\d+$/.test(h)) return { v: 'ficha', id: +h.split('/')[1] };
+  if (h === 'nuevo') return { v: 'ficha', id: null };
+  return { v: ['eventos', 'panel', 'adherencia', 'inicio'].includes(h) ? h : 'inicio' };
+}
+const ir = h => { if (location.hash !== '#/' + h) location.hash = '#/' + h; else render(); };
+let SKIP = false, PREV = location.hash;
+window.addEventListener('hashchange', async () => {
+  if (SKIP) { SKIP = false; PREV = location.hash; return; }
+  if (FORM && FORM.dirty) {
+    const dest = location.hash; SKIP = true; location.hash = PREV;
+    const r = await modal('Tienes cambios sin guardar', 'Si sales ahora, los cambios de esta ficha se pierden.', [{ t: 'Guardar y salir', v: 'g' }, { t: 'Salir sin guardar', v: 'd', cls: 'danger' }, { t: 'Seguir editando', v: 'c', cls: 'ghost2' }]);
+    if (r === 'g') { if (await guardar()) { FORM.dirty = false; location.hash = dest; } return; }
+    if (r === 'd') { FORM.dirty = false; location.hash = dest; }
+    return;
+  }
+  PREV = location.hash; render();
+});
+window.addEventListener('beforeunload', e => { if (FORM && FORM.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+function render() {
+  if (!LOADED) return;
+  const r = ruta(); V = r.v;
+  $$('.rail [data-go]').forEach(b => { const on = b.dataset.go === V || (V === 'ficha' && b.dataset.go === (r.id ? 'eventos' : 'nuevo')); b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  kpis();
+  if (V !== 'ficha') FORM = null;
+  ({ inicio: vInicio, eventos: vEventos, panel: vPanel, adherencia: vAdherencia, ficha: () => vFicha(r.id) })[V]();
+  window.scrollTo({ top: 0 });
+}
+function kpis() {
+  const A = all(), n = A.reduce((t, x) => t + x.k.n, 0), r = A.reduce((t, x) => t + x.k.r, 0), v = A.reduce((t, x) => t + x.k.venc, 0);
+  const chip = (go, b, l, c) => `<button type="button" data-go="${go}" class="${c}"><span class="kn"><b>${b}</b></span><span class="kt">${l}</span></button>`;
+  $('#kp').innerHTML = chip('eventos', EV.length, 'Eventos<br>registrados', 'te') + chip('panel', n, 'Medidas<br>correctivas', '') + chip('panel', pctTxt(pct(r, n)), 'Cumplimiento<br>de medidas', 'or') + chip('panel', v, 'Medidas<br>vencidas', 'rd');
+}
+const head = (small, title, act = '') => { $('#rt').innerHTML = `<small>${esc(small)}</small>${esc(title)}`; $('#hact').innerHTML = act; };
+
+/* ---------------- dial (mismo del MUP) ---------------- */
+function dial(p, col) {
+  let t = ''; const N = 34;
+  for (let i = 0; i < N; i++) {
+    const a = (120 + 300 * i / (N - 1)) * Math.PI / 180, on = p != null && (i + .5) / N <= p,
+      x1 = 50 + 36 * Math.cos(a), y1 = 50 + 36 * Math.sin(a), x2 = 50 + 46 * Math.cos(a), y2 = 50 + 46 * Math.sin(a);
+    t += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${on ? col : '#E3E8EB'}" stroke-width="3.4" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${t}</svg>`;
+}
+const capit = s => s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Y|Del|La|O)\b/g, w => w.toLowerCase());
+
+/* ---------------- INICIO ---------------- */
+function vInicio() {
+  const h = new Date().getHours(), sal = h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches',
+    fe = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  head(fe.charAt(0).toUpperCase() + fe.slice(1), sal + (QUIEN ? ', ' + QUIEN.split(' ')[0] : ''));
+  const A = all(), rec = [...A].sort((a, b) => (b.e.fecha || '').localeCompare(a.e.fecha || '') || b.e.id - a.e.id).slice(0, 7);
+  const ult = rec.map(({ e, k }) => `<button type="button" data-flash="${e.id}"><span class="av">${e.id}</span><span class="nt"><b>${esc(e.empresa || 'Sin empresa')}</b><small>${fmt(e.fecha)} · ${esc(capit(e.direccion || ''))} · ${k.n ? `${k.r}/${k.n} medidas realizadas` : 'sin medidas'}</small></span>${clChip(e.clasificacion)}</button>`).join('');
+  const porDir = DIRS.map(d => { const x = A.filter(a => a.e.direccion === d), n = x.reduce((t, a) => t + a.k.n, 0), r = x.reduce((t, a) => t + a.k.r, 0); return { d, ev: x.length, n, r, p: pct(r, n) }; }).filter(x => x.ev);
+  const dials = porDir.map(x => `<button type="button" class="mini" data-dir="${esc(x.d)}" style="--ag:${pcCol(x.p)}"><span class="dw">${dial(x.p, pcCol(x.p))}<span class="v">${pctTxt(x.p)}</span></span><span class="n">${esc(capit(x.d))}</span><span class="p">${x.r}/${x.n} medidas · ${x.ev} evento${x.ev > 1 ? 's' : ''}</span></button>`).join('');
+  const venc = A.filter(a => a.k.venc).sort((a, b) => b.k.venc - a.k.venc), inc = A.filter(a => !a.k.completa).sort((a, b) => b.e.id - a.e.id),
+    adh = A.filter(a => a.e.calidad === 'PENDIENTE').sort((a, b) => b.e.id - a.e.id), totV = venc.reduce((t, a) => t + a.k.venc, 0);
+  const lista = (arr, f) => arr.length ? `<ul class="pl">${arr.slice(0, 6).map(a => `<li><button type="button" data-flash="${a.e.id}"><span class="fn">${a.e.id}</span><span class="em">${esc(a.e.empresa || '')}</span>${f(a)}</button></li>`).join('')}</ul>${arr.length > 6 ? `<p class="bigs">y ${arr.length - 6} más</p>` : ''}` : '<div class="empty">Nada pendiente</div>';
+  $('#view').innerHTML = `
+  <div class="hg">
+   <section class="cd dk"><div class="ch"><div><h3>Últimos eventos</h3><p>Los más recientes por fecha · clic para abrir la ficha</p></div><span class="tag">${EV.length} eventos registrados</span></div>
+    <div class="nx">${ult}</div>
+    <div class="ctas"><button type="button" class="cta" data-go="eventos">Ver lista de eventos ${ICON.arrow}</button><button type="button" class="cta ghost" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button></div></section>
+   <section class="cd"><div class="ch"><div><h3>Cumplimiento de medidas por Dirección</h3><p>Medidas realizadas sobre el total definido · clic en un dial para ver sus eventos</p></div><span class="tag">${pctTxt(pct(A.reduce((t, a) => t + a.k.r, 0), A.reduce((t, a) => t + a.k.n, 0)))} global</span></div>
+    <div class="minis">${dials}</div>
+    <div class="ctas"><button type="button" class="cta lt" data-go="panel">Ver panel de indicadores ${ICON.arrow}</button></div></section>
+  </div>
+  <div class="hg3">
+   <section class="cd"><div class="ch"><div><h3>Medidas vencidas</h3><p>Plazo cumplido sin cierre</p></div></div><div class="big" style="color:${C.no}">${totV}</div><div class="bigs">en ${venc.length} evento${venc.length === 1 ? '' : 's'}</div>${lista(venc, a => `<span class="st nop">${a.k.venc} vencida${a.k.venc > 1 ? 's' : ''}</span>`)}</section>
+   <section class="cd"><div class="ch"><div><h3>Fichas con información faltante</h3><p>Campos obligatorios o medidas sin completar</p></div></div><div class="big" style="color:${C.or}">${inc.length}</div><div class="bigs">de ${EV.length} fichas</div>${lista(inc, a => `<span class="st nop" title="${esc(a.k.falta.join(' · '))}">${a.k.falta.length} pendiente${a.k.falta.length > 1 ? 's' : ''}</span>`)}</section>
+   <section class="cd"><div class="ch"><div><h3>Verificación de adherencia pendiente</h3><p>Investigaciones ICAM o ICAM abreviado</p></div></div><div class="big" style="color:${C.ye}">${adh.length}</div><div class="bigs">de ${A.filter(a => ['PENDIENTE', 'REALIZADO'].includes(a.e.calidad)).length} que aplican</div>${lista(adh, a => `<span class="st grp">${esc(a.e.metodologia || '')}</span>`)}</section>
+  </div>`;
+}
+
+/* ---------------- LISTA DE EVENTOS ---------------- */
+const LF = { q: '', dir: '', clas: '', ficha: '', inf: '', est: '', sort: 'id', dirn: -1 };
+function vEventos() {
+  head('Investigación de incidentes · División Ventanas', 'Lista de eventos',
+    `<button type="button" class="cta ghost2 sm" data-xls>${ICON.dl} Descargar Excel</button><button type="button" class="cta sm" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button>`);
+  const sel = (k, lbl, opts) => `<label>${lbl}<select data-lf="${k}" class="${LF[k] ? 'on' : ''}"><option value="">Todos</option>${opts.map(o => `<option ${LF[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  $('#view').innerHTML = `<div class="fb">
+    <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="N°, empresa, descripción, responsable…" class="${LF.q ? 'on' : ''}"></label>
+    ${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('clas', 'CTP / STP / Incidente operacional', CLASIF)}${sel('ficha', 'Ficha', ['Completa', 'Falta información'])}
+    ${sel('inf', 'Informe final', L_INF)}${sel('est', 'Estado medidas correctivas', ['Cerrado', 'Con pendientes', 'Sin medidas definidas'])}
+    <button type="button" class="lnk" data-lfx>Limpiar filtros</button><span class="cnt" id="cnt"></span></div>
+    <div class="vtw"><table class="vt"><thead><tr id="vth"></tr></thead><tbody id="vtb"></tbody></table></div>`;
+  tablaEventos();
+  $$('[data-lf]').forEach(el => el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', () => { LF[el.dataset.lf] = el.value.trim(); el.classList.toggle('on', !!el.value); tablaEventos(); }));
+  $('[data-lfx]').onclick = () => { Object.assign(LF, { q: '', dir: '', clas: '', ficha: '', inf: '', est: '' }); vEventos(); };
+}
+function tablaEventos() {
+  const q = LF.q.toUpperCase();
+  let A = all().filter(({ e, k }) => (!LF.dir || e.direccion === LF.dir) && (!LF.clas || e.clasificacion === LF.clas) && (!LF.inf || e.informe_final === LF.inf) && (!LF.est || k.estado === LF.est)
+    && (!LF.ficha || (LF.ficha === 'Completa') === k.completa)
+    && (!q || [e.id, e.empresa, e.descripcion, e.responsable_inv, e.asesor, e.direccion, e.nota_num].some(v => String(v ?? '').toUpperCase().includes(q))));
+  const key = { id: x => x.e.id, fecha: x => x.e.fecha || '', empresa: x => (x.e.empresa || '').toUpperCase(), dir: x => x.e.direccion || '', clas: x => x.e.clasificacion || '',
+    ficha: x => x.k.completa ? 1 : 0, inf: x => x.e.informe_final || '', med: x => x.k.n, cum: x => x.k.cum ?? -1, est: x => x.k.estado }[LF.sort];
+  A.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : b.e.id - a.e.id) * LF.dirn; });
+  const cols = [['id', 'N° Flash'], ['fecha', 'Fecha'], ['empresa', 'Empresa'], ['dir', 'Dirección / Superintendencia'], ['clas', 'CTP / STP / Inc. operacional'], [null, 'Descripción'],
+    ['ficha', 'Ficha'], ['inf', 'Informe final / RP / Zyght'], ['med', 'Medidas correctivas'], ['cum', 'Cumplimiento'], ['est', 'Estado medidas correctivas'], [null, 'Abrir / editar']];
+  $('#vth').innerHTML = cols.map(([k, t]) => `<th ${k ? `data-sort="${k}"` : ''}>${esc(t)}${k === LF.sort ? `<span class="ar">${LF.dirn > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
+  $$('#vth [data-sort]').forEach(th => th.onclick = () => { const k = th.dataset.sort; LF.dirn = LF.sort === k ? -LF.dirn : (k === 'id' || k === 'fecha' ? -1 : 1); LF.sort = k; tablaEventos(); });
+  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc(e.empresa || '')}</td><td>${esc(capit(e.direccion || ''))}</td>
+    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${esc(e.descripcion || '')}</div></td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
+    <td>${k.n ? `${k.r} de ${k.n} realizadas` : 'Sin medidas'}${k.venc ? `<br><span class="st nop" style="margin-top:4px">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : ''}</td>
+    <td>${barra(k.cum)}</td><td class="c">${estChip(k.estado)}</td><td><button type="button" class="open" data-flash="${e.id}">Abrir ${ICON.open}</button></td></tr>`).join('')
+    || `<tr><td colspan="12"><div class="empty">No hay eventos con esos filtros</div></td></tr>`;
+  $('#cnt').textContent = `${A.length} de ${EV.length} eventos`;
+}
+
+/* ---------------- FICHA ---------------- */
+function nuevoForm() { return { ev: { id: null, fecha: hoyISO() }, meds: [{}], version: null, dirty: false, nuevo: true }; }
+function vFicha(id) {
+  if (id != null) {
+    const e = EV.find(x => x.id === id);
+    if (!e) { head('Ficha', `Flash N° ${id}`); $('#view').innerHTML = `<div class="cd"><div class="empty">El Flash N° ${id} no existe o fue eliminado.</div><div class="ctas"><button class="cta lt" data-go="eventos">Volver a la lista</button></div></div>`; return; }
+    if (!FORM || FORM.ev.id !== id || !FORM.dirty) FORM = { ev: { ...e }, meds: (MED[id] || []).map(m => ({ ...m })), version: e.actualizado, dirty: false, nuevo: false };
+  } else if (!FORM || !FORM.nuevo) FORM = nuevoForm();
+  if (!FORM.meds.length) FORM.meds.push({});
+  const e = FORM.ev, nuevo = FORM.nuevo;
+  head(nuevo ? 'Se asigna el siguiente N° Flash al guardar' : 'Ficha del evento', nuevo ? 'Nuevo evento' : `Flash N° ${e.id}`,
+    `<button type="button" class="cta ghost2 sm" data-go="eventos">${ICON.back} Volver a la lista de eventos</button>${nuevo ? '' : `<button type="button" class="cta danger sm" data-del>${ICON.trash} Eliminar evento</button>`}`);
+  const opt = (list, v, ph = 'Elegir…') => `<option value="">${ph}</option>` + list.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('') + (v && !list.includes(v) ? `<option selected>${esc(v)}</option>` : '');
+  const f = (k, lbl, inner, req = true, cls = '') => `<label class="fld ${cls}" data-fk="${k}"><span>${esc(lbl)}${req ? ' <em>*</em>' : ''}</span>${inner}</label>`;
+  const sl = (k, list, cls = '') => `<select data-k="${k}" class="${cls}">${opt(list, e[k])}</select>`;
+  const tx = (k, cls = '', ph = '') => `<input type="text" data-k="${k}" class="${cls}" value="${esc(e[k] || '')}" placeholder="${esc(ph)}">`;
+  const dt = k => `<input type="date" data-k="${k}" value="${esc(e[k] || '')}">`;
+  const empresas = [...new Set(EV.map(x => x.empresa).filter(Boolean))].sort();
+  $('#view').innerHTML = `
+  <section class="cd sec">
+   <div class="fh" style="margin-bottom:14px"><span class="fnum">${nuevo ? '+' : e.id}</span><div style="flex:1"><div style="font:800 16px Montserrat" id="ftit"></div><div class="meta" id="fmeta"></div></div><div id="fchips" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>
+   <div class="sbar">Identificación del evento</div>
+   <div class="gr3" style="margin-bottom:12px">${f('fecha', 'Fecha del evento', dt('fecha'))}${f('empresa', 'Empresa', `<input type="text" data-k="empresa" list="dl-emp" value="${esc(e.empresa || '')}" placeholder="Escribe o elige">`)}${f('direccion', 'Dirección / Superintendencia', sl('direccion', DIRS))}</div>
+   <div class="gr4" style="margin-bottom:12px">${f('tipo', 'Tipo de incidente', sl('tipo', TIPOS.map(t => t[0])))}${f('clasificacion', 'CTP / STP / Incidente operacional', sl('clasificacion', CLASIF, 'sv'))}${f('asesor', 'Asesor del área', sl('asesor', ASESORES))}${f('responsable_inv', 'Responsable de la investigación', tx('responsable_inv', 'up'))}</div>
+   ${f('descripcion', 'Descripción del evento', `<textarea data-k="descripcion" class="up" rows="4">${esc(e.descripcion || '')}</textarea>`)}
+   <datalist id="dl-emp">${empresas.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+  </section>
+  <section class="cd sec">
+   <div class="sbar">Antecedentes del proceso</div>
+   <div class="ant">
+    <div class="al"><div class="it"><b>1</b>Correo formal / Nota interna</div>${f('nota_estado', 'Estado', sl('nota_estado', L_NOTA, 'sv'))}<div class="ex one">${f('nota_num', 'N° de nota interna (cuando aplique)', tx('nota_num', 'up', 'Ej.: NI DSSO-010/2026'), false)}</div></div>
+    <div class="al"><div class="it"><b>2</b>Árbol de decisión</div>${f('arbol', 'Estado', sl('arbol', L_ARBOL, 'sv'))}<div class="ex one">${f('calificacion', 'Calificación del evento', sl('calificacion', CALIFS))}</div></div>
+    <div class="al"><div class="it"><b>3</b>Investigación · Metodología aplicada</div>${f('metodologia', 'Metodología aplicada', sl('metodologia', METS))}<div class="ex one"><label class="fld"><span>Plazo máx. informe (automático, días hábiles según procedimiento 2.2.2)</span><div class="ro" id="plazo"></div></label></div></div>
+    <div class="al"><div class="it"><b>4</b>Informe final, Reporte Preventivo o Reporte Zyght</div>${f('informe_final', 'Estado', sl('informe_final', L_INF, 'sv'))}<div class="ex one">${f('entrega_informe', 'Fecha de entrega informe final o medidas correctivas', dt('entrega_informe'), false)}</div></div>
+    <div class="al"><div class="it"><b>5</b>Verificación de adherencia y calidad</div>${f('calidad', 'Estado', sl('calidad', L_CAL, 'sv'))}<div class="ex one"><div class="meta" style="align-self:center">Se propone PENDIENTE cuando la metodología es ICAM o ICAM abreviado; en otro caso, NO APLICA.</div></div></div>
+   </div>
+  </section>
+  <section class="cd sec">
+   <div class="sbar">Medidas correctivas<small>Una medida por fila · el estado se elige de la lista y la situación del plazo se calcula sola</small></div>
+   <div class="msum" id="msum"></div>
+   <div style="overflow-x:auto"><table class="mt"><thead><tr><th style="width:36px">N°</th><th>Medida correctiva *</th><th style="width:15%">Responsable *</th><th style="width:148px">Plazo (fecha) *</th><th style="width:128px">o plazo sin fecha</th><th style="width:142px">Estado *</th><th style="width:158px">Situación del plazo</th><th style="width:20%">Observaciones / evidencia</th><th style="width:48px"></th></tr></thead><tbody id="mtb"></tbody></table></div>
+   <button type="button" class="addm" data-addm>${ICON.plus} Agregar medida correctiva</button>
+  </section>
+  <div class="pie" id="pie"></div>
+  <div class="savebar"><div class="msg" id="smsg"></div><button type="button" class="cta ghost sm" data-desc>Descartar cambios</button><button type="button" class="cta sm" data-save>${ICON.save} Guardar cambios</button></div>`;
+  filasMedidas();
+  refrescarFicha();
+}
+function filasMedidas() {
+  $('#mtb').innerHTML = FORM.meds.map((m, i) => `<tr data-i="${i}"><td>${i + 1}</td>
+    <td><textarea data-m="medida" rows="2">${esc(m.medida || '')}</textarea></td>
+    <td><textarea data-m="responsable" rows="2">${esc(m.responsable || '')}</textarea></td>
+    <td><input type="date" data-m="plazo" value="${esc(m.plazo || '')}"></td>
+    <td><input type="text" data-m="plazo_txt" value="${esc(m.plazo_txt || '')}" placeholder="Ej.: Permanente"></td>
+    <td><select data-m="estado" class="me"><option value="">Elegir…</option>${L_MED.map(o => `<option ${m.estado === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>
+    <td><span class="sit" data-sit></span></td>
+    <td><textarea data-m="obs" rows="2">${esc(m.obs || '')}</textarea></td>
+    <td><button type="button" class="del" data-delm="${i}" title="Quitar esta medida" aria-label="Quitar medida ${i + 1}">${ICON.trash}</button></td></tr>`).join('');
+}
+function onInput(ev) {
+  const el = ev.target; if (!FORM || V !== 'ficha') return;
+  if (el.classList.contains('up') && ev.type === 'input') { const p = el.selectionStart, v = el.value.toUpperCase(); if (v !== el.value) { el.value = v; el.setSelectionRange(p, p); } }
+  if (el.dataset.k) {
+    const k = el.dataset.k, v = el.value;
+    if (FORM.ev[k] === v) return;
+    FORM.ev[k] = v;
+    if (k === 'metodologia' && (!FORM.ev.calidad || FORM.autoCal)) { FORM.ev.calidad = calidadDef(v); FORM.autoCal = true; $('[data-k=calidad]').value = FORM.ev.calidad; }
+    if (k === 'calidad') FORM.autoCal = false;
+    if (k === 'tipo' && (!FORM.ev.clasificacion || FORM.autoCla)) { const c = clasifDef(v); FORM.ev.clasificacion = c; FORM.autoCla = !!c; $('[data-k=clasificacion]').value = c; }
+    if (k === 'clasificacion') FORM.autoCla = false;
+  } else if (el.dataset.m) {
+    const i = +el.closest('tr').dataset.i; FORM.meds[i][el.dataset.m] = el.value;
+  } else return;
+  FORM.dirty = true; refrescarFicha();
+}
+function refrescarFicha() {
+  const e = FORM.ev, k = calc(e, FORM.meds), hoy = hoyISO();
+  $('#ftit').textContent = [e.empresa, fmt(e.fecha)].filter(Boolean).join(' · ') || 'Completa los datos del evento';
+  $('#fmeta').textContent = FORM.nuevo ? 'Evento nuevo, aún sin guardar' : `Última modificación: ${new Date(e.actualizado).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}${e.actualizado_por ? ' · ' + e.actualizado_por : ''}`;
+  $('#fchips').innerHTML = clChip(e.clasificacion) + estChip(k.estado) + fichaChip(k.completa);
+  $$('#view select.sv').forEach(s => { s.classList.remove('okp', 'nop', 'grp', 'ctp', 'stp', 'io'); const c = s.dataset.k === 'clasificacion' ? clClass(s.value) : stClass(s.value); if (c) s.classList.add(c); });
+  const pl = plazoInforme(e); $('#plazo').innerHTML = pl ? `${fmt(pl)}${e.entrega_informe ? '' : dias(hoy, pl) < 0 ? ` <span class="st nop">vencido hace ${-dias(hoy, pl)} días</span>` : ''}` : 'Se calcula con la fecha y el tipo de incidente';
+  $$('[data-fk]').forEach(l => { const r = REQ.find(x => x[0] === l.dataset.fk); l.classList.toggle('miss', !!r && !(e[r[0]] || '').toString().trim()); });
+  $$('#mtb tr').forEach(tr => {
+    const m = FORM.meds[+tr.dataset.i], s = situacion(m, hoy), sel = tr.querySelector('select.me');
+    sel.className = 'me ' + (m.estado || '').replace(' ', '');
+    tr.querySelector('[data-sit]').outerHTML = `<span class="sit ${s ? s.c : ''}" data-sit>${s ? esc(s.t) : ''}</span>`;
+    tr.classList.toggle('miss', medIncompleta(m));
+  });
+  $('#msum').innerHTML = k.n ? `Resumen: <span class="st ln">${k.n} medida${k.n > 1 ? 's' : ''}</span><span class="st okp">${k.r} realizada${k.r === 1 ? '' : 's'}</span><span class="st yep">${k.p} en proceso</span><span class="st nop">${k.s} sin evidencia</span>${k.venc ? `<span class="st no">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : ''}<span style="margin-left:6px">Cumplimiento</span>${barra(k.cum)}` : 'Aún no hay medidas correctivas definidas.';
+  $('#pie').className = 'pie ' + (k.completa ? 'ok' : 'no');
+  $('#pie').innerHTML = k.completa ? '✓ Ficha completa' : `Falta completar: ${k.falta.map(esc).join(' · ')}`;
+  $('#smsg').innerHTML = FORM.dirty ? '<b>●</b> Hay cambios sin guardar' : FORM.nuevo ? 'Completa la ficha y presiona Guardar' : 'Sin cambios pendientes';
+  $('[data-save]').disabled = !FORM.dirty; $('[data-desc]').disabled = !FORM.dirty;
+}
+async function guardar(forzar) {
+  if (!FORM) return false;
+  const e = FORM.ev, btn = $('[data-save]');
+  if (!e.fecha || !e.empresa) { toast('Para guardar, indica al menos la fecha y la empresa del evento', true); return false; }
+  const ev = {}; ['id', 'fecha', 'empresa', 'direccion', 'tipo', 'clasificacion', 'asesor', 'responsable_inv', 'descripcion', 'nota_estado', 'nota_num', 'arbol', 'calificacion', 'metodologia', 'informe_final', 'entrega_informe', 'calidad']
+    .forEach(k => { let v = e[k]; if (typeof v === 'string') { v = v.trim(); if (['responsable_inv', 'descripcion', 'nota_num'].includes(k)) v = v.toUpperCase(); } ev[k] = v ?? null; });
+  const meds = FORM.meds.filter(m => !medVacia(m)).map(m => ({ medida: (m.medida || '').trim(), responsable: (m.responsable || '').trim(), plazo: m.plazo || null, plazo_txt: (m.plazo_txt || '').trim(), estado: m.estado || '', obs: (m.obs || '').trim() }));
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+  try {
+    const r = await rpc('inc_guardar', { p_evento: ev, p_medidas: meds, p_quien: QUIEN, p_version: forzar ? null : FORM.version });
+    if (r.conflicto) {
+      const quien = r.por ? esc(r.por) : 'otra persona', cuando = new Date(r.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+      const op = await modal('Este evento cambió mientras lo editabas', `${quien} guardó cambios en este Flash a las ${cuando}. Si guardas ahora, reemplazas lo que esa persona guardó.`,
+        [{ t: 'Guardar igual', v: 'f' }, { t: 'Ver la versión actual (pierdo mis cambios)', v: 'r', cls: 'ghost2' }, { t: 'Cancelar', v: 'c', cls: 'ghost2' }]);
+      if (op === 'f') return guardar(true);
+      if (op === 'r') { FORM.dirty = false; await cargar(); FORM = null; render(); }
+      return false;
+    }
+    await cargar();
+    const nuevo = FORM.nuevo; FORM.dirty = false; FORM = null;
+    toast(nuevo ? `Evento guardado como Flash N° ${r.id}` : `Flash N° ${r.id} guardado`);
+    if (nuevo) { SKIP = true; location.hash = '#/flash/' + r.id; PREV = location.hash; }
+    render(); return true;
+  } catch (err) { console.error(err); toast('No se pudo guardar: ' + (err.message || err), true); setLive(false); return false; }
+  finally { const b = $('[data-save]'); if (b) { b.innerHTML = `${ICON.save} Guardar cambios`; b.disabled = !(FORM && FORM.dirty); } }
+}
+
+/* ---------------- PANEL ---------------- */
+const PF = { dir: '', emp: '', tipo: '', cal: '', clas: '', mes: '', est: '' };
+const mesDe = e => e.fecha ? MESES[+e.fecha.slice(5, 7) - 1] + ' ' + e.fecha.slice(0, 4) : '';
+function filtroPanel() { return all().filter(({ e, k }) => (!PF.dir || e.direccion === PF.dir) && (!PF.emp || e.empresa === PF.emp) && (!PF.tipo || e.tipo === PF.tipo) && (!PF.cal || e.calificacion === PF.cal) && (!PF.clas || e.clasificacion === PF.clas) && (!PF.mes || mesDe(e) === PF.mes) && (!PF.est || k.estado === PF.est)); }
+function filtrosPanel() {
+  const meses = [...new Set([...EV].sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).map(mesDe).filter(Boolean))];
+  const sel = (k, lbl, opts) => `<label>${lbl}<select data-pf="${k}" class="${PF[k] ? 'on' : ''}"><option value="">Todos</option>${opts.map(o => `<option ${PF[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  return `<div class="fb">${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('emp', 'Empresa', [...new Set(EV.map(e => e.empresa).filter(Boolean))].sort())}${sel('tipo', 'Tipo de incidente', TIPOS.map(t => t[0]))}
+    ${sel('clas', 'CTP / STP / Inc. operacional', CLASIF)}${sel('cal', 'Calificación', CALIFS)}${sel('mes', 'Mes', meses)}${sel('est', 'Estado medidas correctivas', ['Cerrado', 'Con pendientes', 'Sin medidas definidas'])}<button type="button" class="lnk" data-pfx>Limpiar filtros</button></div>`;
+}
+function bindPanel(fn) { $$('[data-pf]').forEach(s => s.onchange = () => { PF[s.dataset.pf] = s.value; fn(); }); $('[data-pfx]').onclick = () => { Object.keys(PF).forEach(k => PF[k] = ''); fn(); }; }
+function donut(parts) {
+  const tot = parts.reduce((t, p) => t + p.v, 0); let a = -Math.PI / 2, s = '';
+  if (!tot) return `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="70" fill="none" stroke="#EEF1F2" stroke-width="34"/></svg>`;
+  parts.forEach(p => {
+    if (!p.v) return; const b = a + 2 * Math.PI * p.v / tot, l = b - a > Math.PI ? 1 : 0;
+    if (p.v === tot) s += `<circle cx="100" cy="100" r="70" fill="none" stroke="${p.c}" stroke-width="34"/>`;
+    else s += `<path d="M${100 + 70 * Math.cos(a)} ${100 + 70 * Math.sin(a)} A70 70 0 ${l} 1 ${100 + 70 * Math.cos(b)} ${100 + 70 * Math.sin(b)}" fill="none" stroke="${p.c}" stroke-width="34"/>`;
+    const m = (a + b) / 2; if (p.v / tot >= .05) s += `<text x="${100 + 70 * Math.cos(m)}" y="${100 + 70 * Math.sin(m) + 4}" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="11" fill="#fff">${Math.round(p.v / tot * 100)}%</text>`;
+    a = b;
+  });
+  return `<svg viewBox="0 0 200 200">${s}<text x="100" y="98" text-anchor="middle" font-family="Montserrat" font-weight="800" font-size="26" fill="${C.ink}">${tot}</text><text x="100" y="116" text-anchor="middle" font-family="Montserrat" font-weight="600" font-size="10" fill="#5F6B73">medidas</text></svg>`;
+}
+function barrasMes(A) {
+  const ms = [...new Set(A.map(a => a.e.fecha && a.e.fecha.slice(0, 7)).filter(Boolean))].sort();
+  if (!ms.length) return '<div class="empty">Sin eventos</div>';
+  const all12 = []; let [y, m] = ms[0].split('-').map(Number); const [y2, m2] = ms[ms.length - 1].split('-').map(Number);
+  while (y < y2 || (y === y2 && m <= m2)) { all12.push(`${y}-${pad(m)}`); m++; if (m > 12) { m = 1; y++; } }
+  const ser = [['Cerrado', C.te], ['Con pendientes', C.ye], ['Sin medidas definidas', C.gr]];
+  const data = all12.map(k => ser.map(([s]) => A.filter(a => (a.e.fecha || '').startsWith(k) && a.k.estado === s).length));
+  const max = Math.max(1, ...data.map(d => d.reduce((t, v) => t + v, 0))), W = 720, H = 240, L = 26, B = 28, bw = (W - L) / all12.length;
+  let s = ''; for (let g = 0; g <= max; g += Math.max(1, Math.ceil(max / 5))) { const yy = H - B - (H - B - 10) * g / max; s += `<line x1="${L}" x2="${W}" y1="${yy}" y2="${yy}" stroke="#EEF1F2"/><text x="${L - 6}" y="${yy + 3}" text-anchor="end" font-size="9" fill="#8A99A3">${g}</text>`; }
+  data.forEach((d, i) => {
+    let y0 = H - B; const x = L + i * bw + bw * .18, w = bw * .64;
+    d.forEach((v, j) => { if (!v) return; const h = (H - B - 10) * v / max; y0 -= h; s += `<rect x="${x}" y="${y0}" width="${w}" height="${h}" fill="${ser[j][1]}" rx="2"/>${h >= 13 ? `<text x="${x + w / 2}" y="${y0 + h / 2 + 4}" text-anchor="middle" font-size="10" font-weight="800" fill="${j === 1 ? C.ink : '#fff'}">${v}</text>` : ''}`; });
+    const [yy, mm] = all12[i].split('-'); s += `<text x="${x + w / 2}" y="${H - B + 14}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#5F6B73">${MESES[+mm - 1].slice(0, 3)}${all12.length > 12 || ms[0].slice(0, 4) !== ms[ms.length - 1].slice(0, 4) ? ' ' + yy.slice(2) : ''}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" font-family="Montserrat">${s}</svg><div class="lg2">${ser.map(([t, c]) => `<span><i class="d" style="background:${c}"></i>${t}</span>`).join('')}</div>`;
+}
+function tablaGrupo(A, key, titulo, lbl) {
+  const g = {}; A.forEach(a => { const k = key(a.e) || '(sin dato)'; (g[k] = g[k] || { ev: 0, n: 0, r: 0, v: 0 }); g[k].ev++; g[k].n += a.k.n; g[k].r += a.k.r; g[k].v += a.k.venc; });
+  const rows = Object.entries(g).sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+  return `<section class="cd"><div class="ch"><div><h3>${esc(titulo)}</h3><p>Medidas realizadas sobre el total definido</p></div></div><div style="overflow-x:auto"><table class="ct"><thead><tr><th>${esc(lbl)}</th><th class="r">Eventos</th><th class="r">Medidas</th><th class="r">Realizadas</th><th class="r">Vencidas</th><th style="width:34%">Cumplimiento</th></tr></thead><tbody>
+   ${rows.map(([k, x]) => `<tr><td>${esc(key === dirKey ? capit(k) : k)}</td><td class="r">${x.ev}</td><td class="r">${x.n}</td><td class="r">${x.r}</td><td class="r" style="color:${x.v ? C.no : 'inherit'}">${x.v}</td><td>${barra(pct(x.r, x.n))}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
+const dirKey = e => e.direccion;
+function vPanel() {
+  head('Investigación de incidentes · División Ventanas', 'Panel de indicadores', `<button type="button" class="cta ghost2 sm" data-xls>${ICON.dl} Descargar Excel</button><button type="button" class="cta lt sm" data-go="adherencia">Verificación de adherencia ${ICON.arrow}</button>`);
+  const draw = () => {
+    const A = filtroPanel(), n = A.reduce((t, a) => t + a.k.n, 0), r = A.reduce((t, a) => t + a.k.r, 0), p = A.reduce((t, a) => t + a.k.p, 0), s = A.reduce((t, a) => t + a.k.s, 0),
+      v = A.reduce((t, a) => t + a.k.venc, 0), cer = A.filter(a => a.k.estado === 'Cerrado').length, sp = A.filter(a => !a.k.n).length, fi = A.filter(a => !a.k.completa).length;
+    const kt = (l, b, sub, c) => `<div class="kt2" style="--c:${c}"><small>${l}</small><b>${b}</b><span>${sub}</span></div>`;
+    const cl = CLASIF.map(c => [c, A.filter(a => a.e.clasificacion === c).length]);
+    $('#view').innerHTML = filtrosPanel() + `
+     <div class="kpis">${kt('Eventos', A.length, `Cerrados ${cer} · fichas con información faltante ${fi}`, C.ink)}${kt('Medidas', n, 'definidas en total', C.te)}${kt('Cumplimiento', pctTxt(pct(r, n)), `${r} de ${n} realizadas`, pcCol(pct(r, n)))}
+      ${kt('Realizadas', r, n ? pctTxt(r / n) + ' del total' : '', C.te)}${kt('En proceso', p, n ? pctTxt(p / n) + ' del total' : '', C.ye)}${kt('Sin evidencia', s, n ? pctTxt(s / n) + ' del total' : '', C.or)}
+      ${kt('Vencidas', v, 'plazo cumplido sin cierre', C.no)}${kt('Sin plan', sp, 'eventos sin medidas', C.gr)}</div>
+     <div class="pg2"><section class="cd"><div class="ch"><div><h3>Estado de las medidas correctivas</h3><p>Todas las medidas de los eventos filtrados</p></div></div>
+       <div class="donut">${donut([{ v: r, c: C.te }, { v: p, c: C.ye }, { v: s, c: C.or }])}<div class="lg"><span><i class="d" style="background:${C.te}"></i>Realizada <b>${r}</b></span><span><i class="d" style="background:${C.ye}"></i>En proceso <b>${p}</b></span><span><i class="d" style="background:${C.or}"></i>Sin evidencia <b>${s}</b></span></div></div>
+       <div class="ch" style="margin:18px 0 8px"><div><h3>CTP / STP / Incidente operacional</h3><p>Eventos por clasificación</p></div></div>
+       <div style="display:flex;gap:8px;flex-wrap:wrap">${cl.map(([c, x]) => `<span class="st ${clClass(c)}" style="font-size:12px;padding:7px 12px">${esc(c)} · ${x}</span>`).join('')}</div></section>
+      <section class="cd bars"><div class="ch"><div><h3>Eventos por mes</h3><p>Según el estado de sus medidas correctivas</p></div></div>${barrasMes(A)}</section></div>
+     <div class="pg2b">${tablaGrupo(A, dirKey, 'Cumplimiento por Dirección / Superintendencia', 'Dirección / Superintendencia')}${tablaGrupo(A, e => e.empresa, 'Cumplimiento por empresa', 'Empresa')}</div>`;
+    bindPanel(draw);
+  };
+  draw();
+}
+
+/* ---------------- ADHERENCIA ---------------- */
+function vAdherencia() {
+  head('Investigación de incidentes · División Ventanas', 'Verificación de adherencia y calidad', `<button type="button" class="cta ghost2 sm" data-go="panel">${ICON.back} Volver al panel de indicadores</button>`);
+  const draw = () => {
+    const A = filtroPanel(), pen = A.filter(a => a.e.calidad === 'PENDIENTE'), ok = A.filter(a => a.e.calidad === 'REALIZADO'), ap = pen.length + ok.length, p = pct(ok.length, ap);
+    const kt = (l, b, sub, c) => `<div class="kt2" style="--c:${c}"><small>${l}</small><b>${b}</b><span>${sub}</span></div>`;
+    const tabla = arr => arr.length ? `<div style="overflow-x:auto"><table class="ct"><thead><tr><th>N° Flash</th><th>Fecha</th><th>Empresa</th><th>Metodología</th><th>Asesor del área</th></tr></thead><tbody>${arr.sort((a, b) => b.e.id - a.e.id).map(({ e }) => `<tr data-flash="${e.id}" style="cursor:pointer"><td style="font:800 14px Montserrat;color:${C.te}">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc(e.empresa || '')}</td><td>${esc(e.metodologia || '')}</td><td>${esc(e.asesor || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Ninguno</div>';
+    $('#view').innerHTML = filtrosPanel() + `<p class="meta" style="margin:-4px 0 14px">Aplica a los eventos investigados con ICAM o ICAM abreviado (o donde se marcó la verificación). Clic en un evento para abrir su ficha y registrar la verificación.</p>
+     <div class="adh">${kt('Aplica', ap, 'eventos que requieren verificación', C.ink)}${kt('Realizadas (OK)', ok.length, ap ? pctTxt(ok.length / ap) + ' de las que aplican' : '', C.ok)}${kt('Pendientes', pen.length, ap ? pctTxt(pen.length / ap) + ' de las que aplican' : '', C.or)}${kt('Cumplimiento', pctTxt(p), !ap ? 'Sin eventos que apliquen' : pen.length ? `Faltan ${pen.length} por verificar` : 'Todas realizadas', pcCol(p))}</div>
+     <div class="al2"><section class="cd"><div class="lh no">PENDIENTES DE VERIFICACIÓN · ${pen.length}</div>${tabla(pen)}</section><section class="cd"><div class="lh ok">VERIFICACIÓN REALIZADA (OK) · ${ok.length}</div>${tabla(ok)}</section></div>`;
+    bindPanel(draw);
+  };
+  draw();
+}
+
+/* ---------------- HISTORIAL ---------------- */
+const LBL = { fecha: 'Fecha', empresa: 'Empresa', direccion: 'Dirección', tipo: 'Tipo de incidente', clasificacion: 'CTP/STP/Inc. operacional', asesor: 'Asesor', responsable_inv: 'Responsable investigación',
+  descripcion: 'Descripción', nota_estado: 'Nota interna', nota_num: 'N° nota interna', arbol: 'Árbol de decisión', calificacion: 'Calificación', metodologia: 'Metodología', informe_final: 'Informe final',
+  entrega_informe: 'Fecha entrega informe', calidad: 'Verificación de adherencia' };
+const corto = v => { v = v == null || v === '' ? '(vacío)' : String(v); return v.length > 60 ? v.slice(0, 57) + '…' : v; };
+async function historial() {
+  $('#lgs').hidden = false; $('#lgd').hidden = false; $('#lgb').innerHTML = '<div class="loading">Cargando…</div>';
+  try {
+    const H = await rpc('inc_historial_lista', { p_limite: 300 }); let dia = '', out = '';
+    H.forEach(h => {
+      const d = new Date(h.creado), dd = d.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      if (dd !== dia) { dia = dd; out += `<div class="lgday">${esc(dd)}</div>`; }
+      const a = h.detalle?.antes || {}, b = h.detalle?.despues || {};
+      let det = '';
+      if (h.accion === 'editar') {
+        const ch = Object.keys(LBL).filter(k => (a[k] ?? '') !== (b[k] ?? '') && !(a[k] == null && b[k] === '')).map(k => `${LBL[k]}: <s>${esc(corto(a[k]))}</s> → ${esc(corto(b[k]))}`);
+        const ma = JSON.stringify((a.medidas || []).map(m => [m.medida, m.responsable, m.plazo, m.plazo_txt, m.estado, m.obs].map(x => x || ''))),
+          mb = JSON.stringify((b.medidas || []).filter(m => !medVacia(m)).map(m => [m.medida, m.responsable, m.plazo, m.plazo_txt, m.estado, m.obs].map(x => x || '')));
+        if (ma !== mb) { const ea = (a.medidas || []).filter(m => m.estado === 'Realizada').length, eb = (b.medidas || []).filter(m => m.estado === 'Realizada').length; ch.push(`Medidas correctivas: ${(a.medidas || []).length} → ${(b.medidas || []).filter(m => !medVacia(m)).length} (realizadas ${ea} → ${eb})`); }
+        det = ch.length ? ch.join('<br>') : 'Guardado sin cambios';
+      } else if (h.accion === 'crear') det = `Nuevo evento: ${esc(b.empresa || '')} · ${fmt(b.fecha)}`;
+      else if (h.accion === 'eliminar') det = `Se eliminó: ${esc(a.empresa || '')} · ${fmt(a.fecha)} · ${(a.medidas || []).length} medidas`;
+      else det = `Carga inicial: ${h.detalle?.eventos || ''} eventos y ${h.detalle?.medidas || ''} medidas desde el Excel`;
+      const ic = { crear: ICON.plus, editar: ICON.edit, eliminar: ICON.trash, carga: ICON.dl }[h.accion] || ICON.edit;
+      const tit = h.accion === 'carga' ? 'Carga inicial' : `${{ crear: 'Creó', editar: 'Editó', eliminar: 'Eliminó' }[h.accion]} Flash N° ${h.evento_id}`;
+      out += `<div class="lgi"><span class="lgic ${h.accion}">${ic}</span><div><div class="lgti">${esc(tit)}<time>${d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</time></div><div class="lgd1">${h.quien ? `<b>${esc(h.quien)}</b> · ` : ''}${det}${h.accion !== 'eliminar' && h.evento_id ? ` · <a data-flash="${h.evento_id}">abrir</a>` : ''}</div></div></div>`;
+    });
+    $('#lgb').innerHTML = out || '<div class="empty">Sin cambios registrados</div>';
+  } catch (e) { $('#lgb').innerHTML = `<div class="empty">No se pudo cargar el historial: ${esc(e.message)}</div>`; }
+}
+const cerrarHist = () => { $('#lgs').hidden = true; $('#lgd').hidden = true; };
+
+/* ---------------- EXCEL ---------------- */
+async function excel() {
+  if (!window.XLSX) { toast('Preparando Excel…'); await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+  const A = all().sort((a, b) => a.e.id - b.e.id), d = v => v ? new Date(v + 'T12:00:00') : '';
+  const ev = A.map(({ e, k }) => ({ 'N° Flash': e.id, 'Fecha': d(e.fecha), 'Empresa': e.empresa, 'Dirección / Superintendencia': e.direccion, 'Tipo de incidente': e.tipo, 'CTP / STP / Incidente operacional': e.clasificacion,
+    'Asesor del área': e.asesor, 'Responsable de la investigación': e.responsable_inv, 'Descripción': e.descripcion, 'Correo / Nota interna': e.nota_estado, 'N° nota interna': e.nota_num,
+    'Árbol de decisión': e.arbol, 'Calificación': e.calificacion, 'Metodología': e.metodologia, 'Plazo máx. informe': d(plazoInforme(e)), 'Informe final / RP / Zyght': e.informe_final,
+    'Fecha entrega informe o medidas': d(e.entrega_informe), 'Verificación adherencia y calidad': e.calidad, 'Ficha': k.completa ? 'Completa' : 'Falta: ' + k.falta.join(', '),
+    'Medidas': k.n, 'Realizadas': k.r, 'En proceso': k.p, 'Sin evidencia': k.s, 'Vencidas': k.venc, 'Cumplimiento': k.cum ?? '', 'Estado medidas correctivas': k.estado, 'Última modificación': e.actualizado_por || '' }));
+  const me = []; A.forEach(({ e }) => (MED[e.id] || []).forEach((m, i) => { const s = situacion(m); me.push({ 'N° Flash': e.id, 'Empresa': e.empresa, 'N°': i + 1, 'Medida correctiva': m.medida, 'Responsable': m.responsable, 'Plazo': d(m.plazo), 'Plazo sin fecha': m.plazo_txt, 'Estado': m.estado, 'Situación del plazo': s ? s.t : '', 'Observaciones / evidencia': m.obs }); }));
+  const wb = XLSX.utils.book_new(), w1 = XLSX.utils.json_to_sheet(ev, { cellDates: true }), w2 = XLSX.utils.json_to_sheet(me, { cellDates: true });
+  [w1, w2].forEach(w => { Object.keys(w).forEach(c => { if (w[c] && w[c].t === 'd') w[c].z = 'dd-mm-yyyy'; if (w[c] && c.startsWith('Y') && w === w1 && typeof w[c].v === 'number') w[c].z = '0%'; }); });
+  w1['!cols'] = [8, 11, 26, 30, 30, 18, 26, 30, 60].map(wch => ({ wch })); w2['!cols'] = [8, 26, 5, 60, 30, 11, 16, 13, 20, 50].map(wch => ({ wch }));
+  w1['!autofilter'] = { ref: w1['!ref'] }; w2['!autofilter'] = { ref: w2['!ref'] };
+  XLSX.utils.book_append_sheet(wb, w1, 'Eventos'); XLSX.utils.book_append_sheet(wb, w2, 'Medidas correctivas');
+  XLSX.writeFile(wb, `Incidentes_DVEN_${hoyISO()}.xlsx`);
+}
+
+/* ---------------- eventos globales ---------------- */
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('[data-go],[data-flash],[data-dir],[data-hist],[data-histx],[data-xls],[data-salir],[data-save],[data-desc],[data-del],[data-addm],[data-delm]');
+  if (!t) { if (ev.target.id === 'lgs') cerrarHist(); return; }
+  if (t.dataset.go) { if (t.dataset.go === 'nuevo' && FORM && FORM.nuevo && !FORM.dirty) FORM = null; ir(t.dataset.go); }
+  else if (t.dataset.flash) { cerrarHist(); ir('flash/' + t.dataset.flash); }
+  else if (t.dataset.dir) { Object.keys(PF).forEach(k => PF[k] = ''); PF.dir = t.dataset.dir; ir('panel'); }
+  else if ('hist' in t.dataset) historial();
+  else if ('histx' in t.dataset) cerrarHist();
+  else if ('xls' in t.dataset) excel().catch(e => toast('No se pudo generar el Excel: ' + e, true));
+  else if ('salir' in t.dataset) { if (FORM && FORM.dirty && !(await modal('Tienes cambios sin guardar', 'Si sales ahora, se pierden.', [{ t: 'Salir igual', v: 1, cls: 'danger' }, { t: 'Seguir editando', v: 0, cls: 'ghost2' }]))) return; FORM = null; salir(); }
+  else if ('save' in t.dataset) guardar();
+  else if ('desc' in t.dataset) { if (await modal('¿Descartar los cambios?', 'La ficha vuelve a como estaba guardada.', [{ t: 'Descartar', v: 1, cls: 'danger' }, { t: 'Seguir editando', v: 0, cls: 'ghost2' }])) { FORM = null; render(); } }
+  else if ('del' in t.dataset) {
+    const id = FORM.ev.id;
+    if (!(await modal(`¿Eliminar el Flash N° ${id}?`, 'Se borra la ficha con todas sus medidas correctivas. Queda registrado en Últimas modificaciones.', [{ t: 'Eliminar', v: 1, cls: 'danger' }, { t: 'Cancelar', v: 0, cls: 'ghost2' }]))) return;
+    try { await rpc('inc_eliminar', { p_id: id, p_quien: QUIEN }); FORM = null; await cargar(); toast(`Flash N° ${id} eliminado`); ir('eventos'); } catch (e) { toast('No se pudo eliminar: ' + e.message, true); }
+  }
+  else if ('addm' in t.dataset) { FORM.meds.push({}); filasMedidas(); refrescarFicha(); $$('#mtb tr').pop().querySelector('textarea').focus(); }
+  else if ('delm' in t.dataset) {
+    const i = +t.dataset.delm, m = FORM.meds[i];
+    if (!medVacia(m) && !(await modal(`¿Quitar la medida ${i + 1}?`, esc(corto(m.medida)) + '<br>El cambio se aplica al guardar la ficha.', [{ t: 'Quitar', v: 1, cls: 'danger' }, { t: 'Cancelar', v: 0, cls: 'ghost2' }]))) return;
+    FORM.meds.splice(i, 1); if (!FORM.meds.length) FORM.meds.push({}); FORM.dirty = true; filasMedidas(); refrescarFicha();
+  }
+});
+$('#view').addEventListener('input', onInput); $('#view').addEventListener('change', onInput);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarHist(); if ((e.ctrlKey || e.metaKey) && e.key === 's' && FORM) { e.preventDefault(); if (FORM.dirty) guardar(); } });
+
+/* ---------------- acceso ---------------- */
+function salir(expirada) {
+  CLAVE = ''; localStorage.removeItem('inc_clave'); LOADED = false; EV = []; MED = {};
+  $('#login').hidden = false; $('#lgpw').value = ''; $('#lgnm').value = QUIEN; $('#lgerr').textContent = expirada ? 'La contraseña cambió o ya no es válida. Ingresa de nuevo.' : ''; $('#lgpw').focus();
+}
+$('#lgf').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const pw = $('#lgpw').value, nm = $('#lgnm').value.trim(), b = $('#lgbtn');
+  if (!nm) { $('#lgerr').textContent = 'Escribe tu nombre para registrar tus cambios.'; return; }
+  b.disabled = true; b.textContent = 'Verificando…'; $('#lgerr').textContent = '';
+  try {
+    const { data, error } = await sb.rpc('inc_login', { p_clave: pw });
+    if (error) throw error;
+    if (!data) { $('#lgerr').textContent = 'Contraseña incorrecta.'; return; }
+    CLAVE = pw; QUIEN = nm; localStorage.setItem('inc_clave', pw); localStorage.setItem('inc_nombre', nm);
+    await iniciar();
+  } catch (e) { $('#lgerr').textContent = 'No se pudo conectar: ' + (e.message || e); }
+  finally { b.disabled = false; b.textContent = 'Entrar'; }
+});
+async function iniciar() {
+  $('#login').hidden = true;
+  try { await cargar(); render(); } catch (e) { if (CLAVE) { setLive(false); $('#view').innerHTML = `<div class="cd"><div class="empty">No se pudieron cargar los datos: ${esc(e.message)}</div></div>`; } }
+}
+/* actualización automática cada minuto (si no hay una ficha con cambios sin guardar) */
+setInterval(async () => {
+  if (!CLAVE || !LOADED || document.hidden || (FORM && FORM.dirty) || $('.modal')) return;
+  try {
+    const before = JSON.stringify(EV.map(e => [e.id, e.actualizado])); await cargar();
+    if (JSON.stringify(EV.map(e => [e.id, e.actualizado])) !== before && !(document.activeElement && document.activeElement.closest('#view .fb'))) { if (FORM) FORM = null; render(); } else kpis();
+  } catch (e) { setLive(false); }
+}, 60000);
+if (CLAVE) { $('#login').hidden = true; iniciar(); } else { $('#lgnm').value = QUIEN; $('#lgpw').focus(); }

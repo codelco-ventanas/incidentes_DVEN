@@ -1,1 +1,27 @@
-# incidentes_DVEN
+# Incidentes DVEN · Seguimiento de investigaciones y medidas correctivas
+
+Página de la Dirección de Seguridad y Salud Ocupacional, División Ventanas. Reemplaza al Excel `Incidentes_DVEN_2026.xlsx`.
+Es una página estática publicada en GitHub Pages; los datos se guardan en Supabase.
+
+**Dirección:** https://codelco-ventanas.github.io/incidentes_DVEN/
+
+## Acceso
+- Se entra con la contraseña del equipo y el nombre de la persona. El nombre queda registrado en cada cambio.
+- Sin la contraseña, los datos no se pueden leer: las tablas son privadas y la página solo usa funciones que validan la contraseña.
+- Para cambiar la contraseña, ver `supabase.sql`.
+
+## Qué se puede hacer
+- **Inicio:** últimos eventos, cumplimiento por Dirección, medidas vencidas, fichas incompletas y verificaciones pendientes.
+- **Lista de eventos:** búsqueda, filtros y orden por columna, con la columna CTP / STP / Incidente operacional.
+- **Ficha de cada evento (Flash):** se edita todo lo que se completa a mano. Lo automático (plazo máximo del informe, situación del plazo de cada medida, resumen y estado de la ficha) se calcula solo.
+- **Agregar nuevo evento:** el N° Flash se asigna al guardar.
+- **Panel de indicadores** y **Verificación de adherencia y calidad**, con filtros.
+- **Últimas modificaciones:** quién cambió qué y cuándo.
+- **Descargar Excel:** hojas Eventos y Medidas correctivas.
+
+Si dos personas editan el mismo evento a la vez, la página avisa antes de sobrescribir.
+
+## Archivos
+- `index.html`: estructura y estilos (mismo diseño del Mapa Único de Procesos DVEN).
+- `app.js`: lógica de la página y listas (Direcciones, asesores, tipos de incidente, feriados).
+- `supabase.sql`: referencia de la base de datos.
