@@ -182,7 +182,8 @@ function coincidencias(e, palabras) {
   const meds = (MED[e.id] || []).map((m, i) => [i + 1, m.medida || '']).filter(([, t]) => hay(t));
   if (meds.length) donde.push(`${meds.length} medida${meds.length > 1 ? 's' : ''} correctiva${meds.length > 1 ? 's' : ''}`);
   if (!donde.length) return '';
-  return `<tr class="hit" data-flash="${e.id}"><td colspan="10"><div class="hitb"><b>Coincidencias en el Flash N° ${e.id}:</b> ${donde.join(' · ')}${meds.map(([n, t]) => `<div class="hm"><span>Medida ${n}</span><p>${marcar(t, palabras)}</p></div>`).join('')}</div></td></tr>`;
+  const trozo = t => { const n = norm(t), i = Math.min(...palabras.map(p => n.indexOf(p)).filter(x => x >= 0)), a = Math.max(0, i - 45); return (a ? '…' : '') + [...t].slice(a, a + 140).join('') + (t.length > a + 140 ? '…' : ''); };
+  return `<tr class="hit" data-flash="${e.id}"><td colspan="10"><div class="hitb"><b>Coincide en: ${donde.join(' · ')}</b>${meds.map(([n, t]) => `<span class="hm"><i>Medida ${n}:</i> ${marcar(trozo(t), palabras)}</span>`).join('')}</div></td></tr>`;
 }
 function marcar(txt, palabras) {
   if (!palabras.length) return esc(txt);
@@ -242,7 +243,8 @@ function tablaEventos() {
   /* Busca en empresa, descripción y medidas correctivas; cada palabra por separado, sin tildes ni mayúsculas, y tolera plurales */
   const palabras = norm(LF.q).split(/\s+/).filter(Boolean).map(raiz);
   const enMed = e => (MED[e.id] || []).map(m => m.medida || '').join(' ');
-  const coincide = e => { const t = norm([e.empresa, e.descripcion, enMed(e)].join(' ')); return palabras.every(p => t.includes(p)); };
+  const soloCodelco = palabras.join(' ') === 'CODELCO';   /* «codelco» busca solo la empresa CODELCO */
+  const coincide = e => { if (soloCodelco) return norm(e.empresa).trim() === 'CODELCO'; const t = norm([e.empresa, e.descripcion, enMed(e)].join(' ')); return palabras.every(p => t.includes(p)); };
   let A = all().filter(({ e, k }) => (!LF.dir || e.direccion === LF.dir) && (!LF.clas || e.clasificacion === LF.clas) && (!LF.inf || e.informe_final === LF.inf) && (!LF.est || k.estado === LF.est)
     && (!LF.ficha || (LF.ficha === 'Completa') === k.completa) && (!palabras.length || coincide(e)));
   const key = { id: x => x.e.id, fecha: x => x.e.fecha || '', empresa: x => (x.e.empresa || '').toUpperCase(), dir: x => x.e.direccion || '', clas: x => x.e.clasificacion || '',
@@ -253,8 +255,8 @@ function tablaEventos() {
   $('#vth').innerHTML = cols.map(([k, t]) => `<th ${k ? `data-sort="${k}"` : ''}>${esc(t)}${k === LF.sort ? `<span class="ar">${LF.dirn > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
   $$('#vth [data-sort]').forEach(th => th.onclick = () => { const k = th.dataset.sort; LF.dirn = LF.sort === k ? -LF.dirn : (k === 'id' || k === 'fecha' ? -1 : 1); LF.sort = k; tablaEventos(); });
   $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${marcar((e.empresa || '').toUpperCase(), palabras)}</td><td>${esc(capit(e.direccion || ''))}</td>
-    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${marcar(e.descripcion || '', palabras)}</div></td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
-    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>${coincidencias(e, palabras)}`).join('')
+    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${marcar(e.descripcion || '', soloCodelco ? [] : palabras)}</div></td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
+    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>${soloCodelco ? '' : coincidencias(e, palabras)}`).join('')
     || `<tr><td colspan="10"><div class="empty">No hay eventos con esos filtros</div></td></tr>`;
   $('#cnt').textContent = `${A.length} de ${EV.length} eventos`;
 }
