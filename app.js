@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612181801';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612181802';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -120,7 +120,7 @@ function calc(e, meds) {
 }
 const estChip = s => `<span class="st ${s === 'Cerrado' ? 'ok' : s === 'Con pendientes' ? 'ye' : 'gr'}">${esc(s)}</span>`;
 const infChip = v => v ? `<span class="st ${v === 'ENTREGADO' ? 'ok' : v === 'PENDIENTE' ? 'no' : 'grp'}">${esc(cap1(v))}</span>` : '<span class="st ln">—</span>';
-const fichaChip = c => `<span class="st ${c ? 'ok' : 'no'}">${c ? 'Completa' : 'Falta información'}</span>`;
+const fichaChip = c => `<span class="st ${c ? 'ok' : 'no'}">${c ? 'Completa' : 'Incompleta'}</span>`;
 const barra = p => `<div class="bar"><div class="sb"><i style="width:${p == null ? 0 : Math.round(p * 100)}%;background:${pcCol(p)}"></i></div><b style="color:${pcCol(p)}">${pctTxt(p)}</b></div>`;
 const all = () => EV.map(e => ({ e, k: calc(e, MED[e.id]) }));
 
@@ -232,7 +232,7 @@ function vEventos() {
   const sel = (k, lbl, opts) => `<label>${lbl}<select data-lf="${k}" class="${LF[k] ? 'on' : ''}"><option value="">Todos</option>${opts.map(o => `<option ${LF[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
   $('#view').innerHTML = `<div class="fb">
     <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="Empresa, descripción o medida (ej.: andamio)" class="${LF.q ? 'on' : ''}"></label>
-    ${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('clas', 'Tipo de incidente', CLASIF)}${sel('ficha', 'Ficha', ['Completa', 'Falta información'])}
+    ${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('clas', 'Tipo de incidente', CLASIF)}${sel('ficha', 'Ficha', ['Completa', 'Incompleta'])}
     ${sel('inf', 'Informe final', L_INF)}${sel('est', 'Estado medidas correctivas', ['Cerrado', 'Con pendientes', 'Sin medidas definidas'])}
     <button type="button" class="lnk" data-lfx>Limpiar filtros</button><span class="cnt" id="cnt"></span></div>
     <div class="vtw"><table class="vt"><thead><tr id="vth"></tr></thead><tbody id="vtb"></tbody></table></div>`;
