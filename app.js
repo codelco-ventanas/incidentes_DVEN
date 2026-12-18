@@ -67,7 +67,7 @@ const ICON = {
   edit: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   open: '<svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>'
 };
-function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), err ? 6000 : 3000); }
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), err || msg.length > 80 ? 8000 : 3000); }
 function modal(title, text, buttons) {
   return new Promise(res => {
     const m = $('#modal');
@@ -481,22 +481,55 @@ async function historial() {
 }
 const cerrarHist = () => { $('#lgs').hidden = true; $('#lgd').hidden = true; };
 
-/* ---------------- EXCEL ---------------- */
+/* ---------------- EXCEL ----------------
+   Se descarga el mismo libro del equipo (plantilla_incidentes.xlsx: Eventos, Panel, fichas Flash, gráficos y fórmulas)
+   con los datos de la página escritos en cada ficha. Excel recalcula todo al abrirlo. */
+const XCELLS = { fecha: ['B8', 'd'], empresa: ['D8'], direccion: ['G8'], tipo: ['B10'], clasificacion: ['D10'], asesor: ['E10'], responsable_inv: ['H10'],
+  descripcion: ['B12'], nota_estado: ['D15'], nota_num: ['E15'], arbol: ['D17'], calificacion: ['E17'], metodologia: ['D19'], informe_final: ['D21'],
+  entrega_informe: ['E21', 'd'], calidad: ['D23'] };
+const XMED = [['medida', 'C'], ['responsable', 'D'], ['plazo', 'E', 'd'], ['plazo_txt', 'F'], ['estado', 'G'], ['obs', 'I']];
+const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const serial = iso => (Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 864e5;
+const colNum = ref => [...ref.match(/^[A-Z]+/)[0]].reduce((t, ch) => t * 26 + ch.charCodeAt(0) - 64, 0);
+function setCell(doc, ref, val, isDate) {
+  const rn = +ref.match(/\d+/)[0], sd = doc.getElementsByTagNameNS(NS, 'sheetData')[0];
+  let row = [...sd.getElementsByTagNameNS(NS, 'row')].find(r => +r.getAttribute('r') === rn);
+  if (!row) { row = doc.createElementNS(NS, 'row'); row.setAttribute('r', rn); const nx = [...sd.children].find(r => +r.getAttribute('r') > rn); sd.insertBefore(row, nx || null); }
+  let c = [...row.getElementsByTagNameNS(NS, 'c')].find(x => x.getAttribute('r') === ref);
+  if (!c) { c = doc.createElementNS(NS, 'c'); c.setAttribute('r', ref); const nx = [...row.children].find(x => colNum(x.getAttribute('r')) > colNum(ref)); row.insertBefore(c, nx || null); }
+  while (c.firstChild) c.removeChild(c.firstChild);
+  c.removeAttribute('t');
+  if (isDate && /^\d{4}-\d{2}-\d{2}$/.test(val)) { const v = doc.createElementNS(NS, 'v'); v.textContent = serial(val); c.appendChild(v); }
+  else { c.setAttribute('t', 'inlineStr'); const is = doc.createElementNS(NS, 'is'), t = doc.createElementNS(NS, 't'); t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = String(val); is.appendChild(t); c.appendChild(is); }
+}
+const cargarScript = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('no se pudo cargar ' + src)); document.head.appendChild(s); });
 async function excel() {
-  if (!window.XLSX) { toast('Preparando Excel…'); await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
-  const A = all().sort((a, b) => a.e.id - b.e.id), d = v => v ? new Date(v + 'T12:00:00') : '';
-  const ev = A.map(({ e, k }) => ({ 'N° Flash': e.id, 'Fecha': d(e.fecha), 'Empresa': e.empresa, 'Dirección / Superintendencia': e.direccion, 'Tipo de incidente': e.tipo, 'CTP / STP / Incidente operacional': e.clasificacion,
-    'Asesor del área': e.asesor, 'Responsable de la investigación': e.responsable_inv, 'Descripción': e.descripcion, 'Correo / Nota interna': e.nota_estado, 'N° nota interna': e.nota_num,
-    'Árbol de decisión': e.arbol, 'Calificación': e.calificacion, 'Metodología': e.metodologia, 'Plazo máx. informe': d(plazoInforme(e)), 'Informe final / RP / Zyght': e.informe_final,
-    'Fecha entrega informe o medidas': d(e.entrega_informe), 'Verificación adherencia y calidad': e.calidad, 'Ficha': k.completa ? 'Completa' : 'Falta: ' + k.falta.join(', '),
-    'Medidas': k.n, 'Realizadas': k.r, 'En proceso': k.p, 'Sin evidencia': k.s, 'Vencidas': k.venc, 'Cumplimiento': k.cum ?? '', 'Estado medidas correctivas': k.estado, 'Última modificación': e.actualizado_por || '' }));
-  const me = []; A.forEach(({ e }) => (MED[e.id] || []).forEach((m, i) => { const s = situacion(m); me.push({ 'N° Flash': e.id, 'Empresa': e.empresa, 'N°': i + 1, 'Medida correctiva': m.medida, 'Responsable': m.responsable, 'Plazo': d(m.plazo), 'Plazo sin fecha': m.plazo_txt, 'Estado': m.estado, 'Situación del plazo': s ? s.t : '', 'Observaciones / evidencia': m.obs }); }));
-  const wb = XLSX.utils.book_new(), w1 = XLSX.utils.json_to_sheet(ev, { cellDates: true }), w2 = XLSX.utils.json_to_sheet(me, { cellDates: true });
-  [w1, w2].forEach(w => { Object.keys(w).forEach(c => { if (w[c] && w[c].t === 'd') w[c].z = 'dd-mm-yyyy'; if (w[c] && c.startsWith('Y') && w === w1 && typeof w[c].v === 'number') w[c].z = '0%'; }); });
-  w1['!cols'] = [8, 11, 26, 30, 30, 18, 26, 30, 60].map(wch => ({ wch })); w2['!cols'] = [8, 26, 5, 60, 30, 11, 16, 13, 20, 50].map(wch => ({ wch }));
-  w1['!autofilter'] = { ref: w1['!ref'] }; w2['!autofilter'] = { ref: w2['!ref'] };
-  XLSX.utils.book_append_sheet(wb, w1, 'Eventos'); XLSX.utils.book_append_sheet(wb, w2, 'Medidas correctivas');
-  XLSX.writeFile(wb, `Incidentes_DVEN_${hoyISO()}.xlsx`);
+  toast('Preparando el Excel…');
+  if (!window.JSZip) await cargarScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+  const res = await fetch('plantilla_incidentes.xlsx', { cache: 'no-cache' });
+  if (!res.ok) throw new Error('no se encontró la plantilla del Excel');
+  const zip = await JSZip.loadAsync(await res.arrayBuffer());
+  const wbx = new DOMParser().parseFromString(await zip.file('xl/workbook.xml').async('string'), 'application/xml');
+  const rels = new DOMParser().parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
+  const target = {}; [...rels.getElementsByTagName('Relationship')].forEach(r => { target[r.getAttribute('Id')] = 'xl/' + r.getAttribute('Target').replace(/^\/?(xl\/)?/, ''); });
+  const hoja = {}; [...wbx.getElementsByTagNameNS(NS, 'sheet')].forEach(s => { hoja[s.getAttribute('name')] = target[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')]; });
+  const fuera = [], recortadas = [];
+  for (const e of [...EV].sort((a, b) => a.id - b.id)) {
+    const path = hoja['Flash ' + e.id]; if (!path) { fuera.push(e.id); continue; }
+    const doc = new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');
+    Object.entries(XCELLS).forEach(([k, [ref, d]]) => { const v = e[k]; if (v != null && String(v).trim() !== '') setCell(doc, ref, v, d); });
+    const ms = (MED[e.id] || []).filter(m => !medVacia(m));
+    if (ms.length > 15) recortadas.push(e.id);
+    ms.slice(0, 15).forEach((m, i) => XMED.forEach(([k, col, d]) => { const v = m[k]; if (v != null && String(v).trim() !== '') setCell(doc, col + (28 + i), v, d); }));
+    zip.file(path, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(doc).replace(/^<\?xml[^>]*>\s*/, ''));
+  }
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Incidentes_DVEN_${hoyISO()}.xlsx`; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  let msg = 'Excel descargado. Al abrirlo, si Excel lo pide, presiona «Habilitar edición» para que se calcule.';
+  if (fuera.length) msg += ` No caben en el Excel (más de 100 fichas): Flash ${fuera.join(', ')}.`;
+  if (recortadas.length) msg += ` Solo se incluyen 15 medidas por ficha en: Flash ${recortadas.join(', ')}.`;
+  toast(msg, fuera.length || recortadas.length);
 }
 
 /* ---------------- eventos globales ---------------- */

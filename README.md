@@ -17,7 +17,7 @@ Es una página estática publicada en GitHub Pages; los datos se guardan en Supa
 - **Agregar nuevo evento:** el N° Flash se asigna al guardar.
 - **Panel de indicadores** y **Verificación de adherencia y calidad**, con filtros.
 - **Últimas modificaciones:** quién cambió qué y cuándo.
-- **Descargar Excel:** hojas Eventos y Medidas correctivas.
+- **Descargar Excel:** baja el mismo libro del equipo (`plantilla_incidentes.xlsx`: portada Eventos, Panel, fichas Flash, gráficos y fórmulas) con los datos de la página escritos en cada ficha. Excel lo recalcula al abrirlo. La plantilla no contiene datos; se arma con `herramientas/build_template.py` y `herramientas/postproceso.py` a partir del Excel del equipo.
 
 Si dos personas editan el mismo evento a la vez, la página avisa antes de sobrescribir.
 
