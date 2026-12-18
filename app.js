@@ -173,6 +173,17 @@ function dial(p, col) {
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${t}</svg>`;
 }
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const raiz = p => p.length > 5 && p.endsWith('ES') ? p.slice(0, -2) : p.length > 3 && p.endsWith('S') ? p.slice(0, -1) : p;
+function coincidencias(e, palabras) {
+  if (!palabras.length) return '';
+  const hay = t => palabras.some(p => norm(t).includes(p)), donde = [];
+  if (hay(e.empresa)) donde.push('Empresa');
+  if (hay(e.descripcion)) donde.push('Descripción');
+  const meds = (MED[e.id] || []).map((m, i) => [i + 1, m.medida || '']).filter(([, t]) => hay(t));
+  if (meds.length) donde.push(`${meds.length} medida${meds.length > 1 ? 's' : ''} correctiva${meds.length > 1 ? 's' : ''}`);
+  if (!donde.length) return '';
+  return `<tr class="hit" data-flash="${e.id}"><td colspan="10"><div class="hitb"><b>Coincidencias en el Flash N° ${e.id}:</b> ${donde.join(' · ')}${meds.map(([n, t]) => `<div class="hm"><span>Medida ${n}</span><p>${marcar(t, palabras)}</p></div>`).join('')}</div></td></tr>`;
+}
 function marcar(txt, palabras) {
   if (!palabras.length) return esc(txt);
   const chars = [...txt], n = chars.map(c => norm(c) || ' ').join(''), on = new Array(chars.length).fill(false);
@@ -218,7 +229,7 @@ function vEventos() {
     `<button type="button" class="cta ghost2 sm" data-xls>${ICON.dl} Descargar Excel</button><button type="button" class="cta sm" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button>`);
   const sel = (k, lbl, opts) => `<label>${lbl}<select data-lf="${k}" class="${LF[k] ? 'on' : ''}"><option value="">Todos</option>${opts.map(o => `<option ${LF[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
   $('#view').innerHTML = `<div class="fb">
-    <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="Palabra de la descripción (ej.: andamio), N°, empresa…" class="${LF.q ? 'on' : ''}"></label>
+    <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="Empresa, descripción o medida (ej.: andamio)" class="${LF.q ? 'on' : ''}"></label>
     ${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('clas', 'Tipo de incidente', CLASIF)}${sel('ficha', 'Ficha', ['Completa', 'Falta información'])}
     ${sel('inf', 'Informe final', L_INF)}${sel('est', 'Estado medidas correctivas', ['Cerrado', 'Con pendientes', 'Sin medidas definidas'])}
     <button type="button" class="lnk" data-lfx>Limpiar filtros</button><span class="cnt" id="cnt"></span></div>
@@ -228,9 +239,10 @@ function vEventos() {
   $('[data-lfx]').onclick = () => { Object.assign(LF, { q: '', dir: '', clas: '', ficha: '', inf: '', est: '' }); vEventos(); };
 }
 function tablaEventos() {
-  const palabras = norm(LF.q).split(/\s+/).filter(Boolean);
-  const enMed = e => (MED[e.id] || []).map(m => [m.medida, m.responsable, m.obs].join(' ')).join(' ');
-  const coincide = e => { const t = norm([e.id, e.empresa, e.descripcion, e.responsable_inv, e.asesor, e.direccion, e.nota_num, e.tipo, e.clasificacion].join(' ') + ' ' + enMed(e)); return palabras.every(p => t.includes(p)); };
+  /* Busca en empresa, descripción y medidas correctivas; cada palabra por separado, sin tildes ni mayúsculas, y tolera plurales */
+  const palabras = norm(LF.q).split(/\s+/).filter(Boolean).map(raiz);
+  const enMed = e => (MED[e.id] || []).map(m => m.medida || '').join(' ');
+  const coincide = e => { const t = norm([e.empresa, e.descripcion, enMed(e)].join(' ')); return palabras.every(p => t.includes(p)); };
   let A = all().filter(({ e, k }) => (!LF.dir || e.direccion === LF.dir) && (!LF.clas || e.clasificacion === LF.clas) && (!LF.inf || e.informe_final === LF.inf) && (!LF.est || k.estado === LF.est)
     && (!LF.ficha || (LF.ficha === 'Completa') === k.completa) && (!palabras.length || coincide(e)));
   const key = { id: x => x.e.id, fecha: x => x.e.fecha || '', empresa: x => (x.e.empresa || '').toUpperCase(), dir: x => x.e.direccion || '', clas: x => x.e.clasificacion || '',
@@ -240,9 +252,9 @@ function tablaEventos() {
     ['ficha', 'Ficha'], ['inf', 'Informe final / RP / Zyght'], ['cum', 'Medidas correctivas'], [null, 'Abrir']];
   $('#vth').innerHTML = cols.map(([k, t]) => `<th ${k ? `data-sort="${k}"` : ''}>${esc(t)}${k === LF.sort ? `<span class="ar">${LF.dirn > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
   $$('#vth [data-sort]').forEach(th => th.onclick = () => { const k = th.dataset.sort; LF.dirn = LF.sort === k ? -LF.dirn : (k === 'id' || k === 'fecha' ? -1 : 1); LF.sort = k; tablaEventos(); });
-  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc((e.empresa || '').toUpperCase())}</td><td>${esc(capit(e.direccion || ''))}</td>
-    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${marcar(e.descripcion || '', palabras)}</div>${palabras.length && !palabras.every(p => norm(e.descripcion).includes(p)) && palabras.some(p => norm(enMed(e)).includes(p)) ? '<span class="st yep" style="margin-top:5px">Coincide en sus medidas correctivas</span>' : ''}</td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
-    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>`).join('')
+  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${marcar((e.empresa || '').toUpperCase(), palabras)}</td><td>${esc(capit(e.direccion || ''))}</td>
+    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${marcar(e.descripcion || '', palabras)}</div></td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
+    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>${coincidencias(e, palabras)}`).join('')
     || `<tr><td colspan="10"><div class="empty">No hay eventos con esos filtros</div></td></tr>`;
   $('#cnt').textContent = `${A.length} de ${EV.length} eventos`;
 }
