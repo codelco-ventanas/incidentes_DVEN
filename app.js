@@ -2,6 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
+const VERSION = '202612181801';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -606,6 +607,11 @@ async function iniciar() {
   $('#login').hidden = true;
   try { await cargar(); render(); } catch (e) { if (CLAVE) { setLive(false); $('#view').innerHTML = `<div class="cd"><div class="empty">No se pudieron cargar los datos: ${esc(e.message)}</div></div>`; } }
 }
+/* si se publicó una versión nueva de la página, recargarla sola (cuando no hay cambios sin guardar) */
+async function revisarVersion() {
+  try { const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim(); if (v && v !== VERSION && !(FORM && FORM.dirty)) location.reload(); } catch (e) { }
+}
+revisarVersion(); setInterval(revisarVersion, 120000);
 /* actualización automática cada minuto (si no hay una ficha con cambios sin guardar) */
 setInterval(async () => {
   if (!CLAVE || !LOADED || document.hidden || (FORM && FORM.dirty) || $('.modal')) return;
