@@ -172,6 +172,15 @@ function dial(p, col) {
   }
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${t}</svg>`;
 }
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+function marcar(txt, palabras) {
+  if (!palabras.length) return esc(txt);
+  const chars = [...txt], n = chars.map(c => norm(c) || ' ').join(''), on = new Array(chars.length).fill(false);
+  palabras.forEach(p => { let i = n.indexOf(p); while (i >= 0) { for (let j = i; j < i + p.length; j++) on[j] = true; i = n.indexOf(p, i + 1); } });
+  let out = '', open = false;
+  chars.forEach((c, i) => { if (on[i] && !open) { out += '<mark>'; open = true; } if (!on[i] && open) { out += '</mark>'; open = false; } out += esc(c); });
+  return out + (open ? '</mark>' : '');
+}
 const capit = s => s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Y|Del|La|O)\b/g, w => w.toLowerCase());
 
 /* ---------------- INICIO ---------------- */
@@ -209,8 +218,8 @@ function vEventos() {
     `<button type="button" class="cta ghost2 sm" data-xls>${ICON.dl} Descargar Excel</button><button type="button" class="cta sm" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button>`);
   const sel = (k, lbl, opts) => `<label>${lbl}<select data-lf="${k}" class="${LF[k] ? 'on' : ''}"><option value="">Todos</option>${opts.map(o => `<option ${LF[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
   $('#view').innerHTML = `<div class="fb">
-    <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="N°, empresa, descripción, responsable…" class="${LF.q ? 'on' : ''}"></label>
-    ${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('clas', 'CTP / STP / Incidente operacional', CLASIF)}${sel('ficha', 'Ficha', ['Completa', 'Falta información'])}
+    <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="Palabra de la descripción (ej.: andamio), N°, empresa…" class="${LF.q ? 'on' : ''}"></label>
+    ${sel('dir', 'Dirección / Superintendencia', DIRS)}${sel('clas', 'Tipo de incidente', CLASIF)}${sel('ficha', 'Ficha', ['Completa', 'Falta información'])}
     ${sel('inf', 'Informe final', L_INF)}${sel('est', 'Estado medidas correctivas', ['Cerrado', 'Con pendientes', 'Sin medidas definidas'])}
     <button type="button" class="lnk" data-lfx>Limpiar filtros</button><span class="cnt" id="cnt"></span></div>
     <div class="vtw"><table class="vt"><thead><tr id="vth"></tr></thead><tbody id="vtb"></tbody></table></div>`;
@@ -219,22 +228,22 @@ function vEventos() {
   $('[data-lfx]').onclick = () => { Object.assign(LF, { q: '', dir: '', clas: '', ficha: '', inf: '', est: '' }); vEventos(); };
 }
 function tablaEventos() {
-  const q = LF.q.toUpperCase();
+  const palabras = norm(LF.q).split(/\s+/).filter(Boolean);
+  const enMed = e => (MED[e.id] || []).map(m => [m.medida, m.responsable, m.obs].join(' ')).join(' ');
+  const coincide = e => { const t = norm([e.id, e.empresa, e.descripcion, e.responsable_inv, e.asesor, e.direccion, e.nota_num, e.tipo, e.clasificacion].join(' ') + ' ' + enMed(e)); return palabras.every(p => t.includes(p)); };
   let A = all().filter(({ e, k }) => (!LF.dir || e.direccion === LF.dir) && (!LF.clas || e.clasificacion === LF.clas) && (!LF.inf || e.informe_final === LF.inf) && (!LF.est || k.estado === LF.est)
-    && (!LF.ficha || (LF.ficha === 'Completa') === k.completa)
-    && (!q || [e.id, e.empresa, e.descripcion, e.responsable_inv, e.asesor, e.direccion, e.nota_num].some(v => String(v ?? '').toUpperCase().includes(q))));
+    && (!LF.ficha || (LF.ficha === 'Completa') === k.completa) && (!palabras.length || coincide(e)));
   const key = { id: x => x.e.id, fecha: x => x.e.fecha || '', empresa: x => (x.e.empresa || '').toUpperCase(), dir: x => x.e.direccion || '', clas: x => x.e.clasificacion || '',
-    ficha: x => x.k.completa ? 1 : 0, inf: x => x.e.informe_final || '', med: x => x.k.n, cum: x => x.k.cum ?? -1, est: x => x.k.estado }[LF.sort];
+    ficha: x => x.k.completa ? 1 : 0, inf: x => x.e.informe_final || '', cum: x => x.k.cum ?? -1 }[LF.sort] || (x => x.e.id);
   A.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : b.e.id - a.e.id) * LF.dirn; });
-  const cols = [['id', 'N° Flash'], ['fecha', 'Fecha'], ['empresa', 'Empresa'], ['dir', 'Dirección / Superintendencia'], ['clas', 'CTP / STP / Inc. operacional'], [null, 'Descripción'],
-    ['ficha', 'Ficha'], ['inf', 'Informe final / RP / Zyght'], ['med', 'Medidas correctivas'], ['cum', 'Cumplimiento'], ['est', 'Estado medidas correctivas'], [null, 'Abrir']];
+  const cols = [['id', 'N° Flash'], ['fecha', 'Fecha'], ['empresa', 'Empresa'], ['dir', 'Dirección / Superintendencia'], ['clas', 'Tipo de incidente'], [null, 'Descripción'],
+    ['ficha', 'Ficha'], ['inf', 'Informe final / RP / Zyght'], ['cum', 'Medidas correctivas'], [null, 'Abrir']];
   $('#vth').innerHTML = cols.map(([k, t]) => `<th ${k ? `data-sort="${k}"` : ''}>${esc(t)}${k === LF.sort ? `<span class="ar">${LF.dirn > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
   $$('#vth [data-sort]').forEach(th => th.onclick = () => { const k = th.dataset.sort; LF.dirn = LF.sort === k ? -LF.dirn : (k === 'id' || k === 'fecha' ? -1 : 1); LF.sort = k; tablaEventos(); });
-  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc(e.empresa || '')}</td><td>${esc(capit(e.direccion || ''))}</td>
-    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${esc(e.descripcion || '')}</div></td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
-    <td>${k.n ? `${k.r} de ${k.n} realizadas` : 'Sin medidas'}${k.venc ? `<br><span class="st nop" style="margin-top:4px">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : ''}</td>
-    <td>${barra(k.cum)}</td><td class="c">${estChip(k.estado)}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>`).join('')
-    || `<tr><td colspan="12"><div class="empty">No hay eventos con esos filtros</div></td></tr>`;
+  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc((e.empresa || '').toUpperCase())}</td><td>${esc(capit(e.direccion || ''))}</td>
+    <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${marcar(e.descripcion || '', palabras)}</div>${palabras.length && !palabras.every(p => norm(e.descripcion).includes(p)) && palabras.some(p => norm(enMed(e)).includes(p)) ? '<span class="st yep" style="margin-top:5px">Coincide en sus medidas correctivas</span>' : ''}</td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
+    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>`).join('')
+    || `<tr><td colspan="10"><div class="empty">No hay eventos con esos filtros</div></td></tr>`;
   $('#cnt').textContent = `${A.length} de ${EV.length} eventos`;
 }
 
@@ -255,12 +264,12 @@ function vFicha(id) {
   const sl = (k, list, cls = '') => `<select data-k="${k}" class="${cls}">${opt(list, e[k])}</select>`;
   const tx = (k, cls = '', ph = '') => `<input type="text" data-k="${k}" class="${cls}" value="${esc(e[k] || '')}" placeholder="${esc(ph)}">`;
   const dt = k => `<input type="date" data-k="${k}" value="${esc(e[k] || '')}">`;
-  const empresas = [...new Set(EV.map(x => x.empresa).filter(Boolean))].sort();
+  const empresas = [...new Set(EV.map(x => (x.empresa || '').toUpperCase()).filter(Boolean))].sort();
   $('#view').innerHTML = `
   <section class="cd sec">
    <div class="fh" style="margin-bottom:14px"><span class="fnum">${nuevo ? '+' : e.id}</span><div style="flex:1"><div style="font:800 16px Montserrat" id="ftit"></div><div class="meta" id="fmeta"></div></div><div id="fchips" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end"></div></div>
    <div class="sbar">Identificación del evento</div>
-   <div class="gr3" style="margin-bottom:12px">${f('fecha', 'Fecha del evento', dt('fecha'))}${f('empresa', 'Empresa', `<input type="text" data-k="empresa" list="dl-emp" value="${esc(e.empresa || '')}" placeholder="Escribe o elige">`)}${f('direccion', 'Dirección / Superintendencia', sl('direccion', DIRS))}</div>
+   <div class="gr3" style="margin-bottom:12px">${f('fecha', 'Fecha del evento', dt('fecha'))}${f('empresa', 'Empresa', `<input type="text" data-k="empresa" class="up" list="dl-emp" value="${esc((e.empresa || '').toUpperCase())}" placeholder="Escribe o elige">`)}${f('direccion', 'Dirección / Superintendencia', sl('direccion', DIRS))}</div>
    <div class="gr4" style="margin-bottom:12px">${f('tipo', 'Tipo de incidente', sl('tipo', TIPOS.map(t => t[0])))}${f('clasificacion', 'CTP / STP / Incidente operacional', sl('clasificacion', CLASIF, 'sv'))}${f('asesor', 'Asesor del área', sl('asesor', ASESORES))}${f('responsable_inv', 'Responsable de la investigación', tx('responsable_inv', 'up'))}</div>
    ${f('descripcion', 'Descripción del evento', `<textarea data-k="descripcion" class="up" rows="4">${esc(e.descripcion || '')}</textarea>`)}
    <datalist id="dl-emp">${empresas.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -344,7 +353,7 @@ async function guardar(forzar) {
   const e = FORM.ev, btn = $('[data-save]');
   if (!e.fecha || !e.empresa) { toast('Para guardar, indica al menos la fecha y la empresa del evento', true); return false; }
   const ev = {}; ['id', 'fecha', 'empresa', 'direccion', 'tipo', 'clasificacion', 'asesor', 'responsable_inv', 'descripcion', 'nota_estado', 'nota_num', 'arbol', 'calificacion', 'metodologia', 'informe_final', 'entrega_informe', 'calidad']
-    .forEach(k => { let v = e[k]; if (typeof v === 'string') { v = v.trim(); if (['responsable_inv', 'descripcion', 'nota_num'].includes(k)) v = v.toUpperCase(); } ev[k] = v ?? null; });
+    .forEach(k => { let v = e[k]; if (typeof v === 'string') { v = v.trim(); if (['empresa', 'responsable_inv', 'descripcion', 'nota_num'].includes(k)) v = v.toUpperCase(); } ev[k] = v ?? null; });
   const meds = FORM.meds.filter(m => !medVacia(m)).map(m => ({ medida: (m.medida || '').trim(), responsable: (m.responsable || '').trim(), plazo: m.plazo || null, plazo_txt: (m.plazo_txt || '').trim(), estado: m.estado || '', obs: (m.obs || '').trim() }));
   if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
   try {
