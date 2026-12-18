@@ -178,7 +178,7 @@ const capit = s => s.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toU
 function vInicio() {
   const h = new Date().getHours(), sal = h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches',
     fe = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  head(fe.charAt(0).toUpperCase() + fe.slice(1), sal + (QUIEN ? ', ' + QUIEN.split(' ')[0] : ''));
+  head(fe.charAt(0).toUpperCase() + fe.slice(1), sal + (QUIEN ? ', ' + capit(QUIEN.split(' ')[0]) : ''));
   const A = all(), rec = [...A].sort((a, b) => (b.e.fecha || '').localeCompare(a.e.fecha || '') || b.e.id - a.e.id).slice(0, 7);
   const ult = rec.map(({ e, k }) => `<button type="button" data-flash="${e.id}"><span class="av">${e.id}</span><span class="nt"><b>${esc(e.empresa || 'Sin empresa')}</b><small>${fmt(e.fecha)} · ${esc(capit(e.direccion || ''))} · ${k.n ? `${k.r}/${k.n} medidas realizadas` : 'sin medidas'}</small></span>${clChip(e.clasificacion)}</button>`).join('');
   const porDir = DIRS.map(d => { const x = A.filter(a => a.e.direccion === d), n = x.reduce((t, a) => t + a.k.n, 0), r = x.reduce((t, a) => t + a.k.r, 0); return { d, ev: x.length, n, r, p: pct(r, n) }; }).filter(x => x.ev);
