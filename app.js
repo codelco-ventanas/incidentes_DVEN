@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612201634';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612201641';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -302,7 +302,7 @@ function vFicha(id) {
   <section class="cd sec">
    <div class="sbar">Medidas correctivas<small>Una medida por fila · el estado se elige de la lista y la situación del plazo se calcula sola</small></div>
    <div class="msum" id="msum"></div>
-   <div style="overflow-x:auto"><table class="mt"><thead><tr><th style="width:36px">N°</th><th>Medida correctiva *</th><th style="width:15%">Responsable *</th><th style="width:158px">Plazo (fecha o por definir) *</th><th style="width:142px">Estado *</th><th style="width:158px">Situación del plazo</th><th style="width:20%">Observaciones / evidencia</th><th style="width:48px"></th></tr></thead><tbody id="mtb"></tbody></table></div>
+   <div style="overflow-x:auto"><table class="mt"><thead><tr><th style="width:36px">N°</th><th>Medida correctiva *</th><th style="width:15%">Responsable *</th><th style="width:150px">Plazo *</th><th style="width:142px">Estado *</th><th style="width:158px">Situación del plazo</th><th style="width:20%">Observaciones / evidencia</th><th style="width:48px"></th></tr></thead><tbody id="mtb"></tbody></table></div>
    <button type="button" class="addm" data-addm>${ICON.plus} Agregar medida correctiva</button>
   </section>
   <div class="pie" id="pie"></div>
@@ -314,12 +314,21 @@ function vFicha(id) {
 const autosize = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
 const autosizeAll = () => $$('#view textarea').forEach(autosize);
 window.addEventListener('resize', () => { if (V === 'ficha') autosizeAll(); });
+/* Plazo de la medida: un solo cuadro que muestra la fecha o «Por definir» */
+function pzOpciones(m) {
+  const pd = !m.plazo && (m.plazo_txt || '').toUpperCase() === 'POR DEFINIR', otro = !m.plazo && m.plazo_txt && !pd;
+  return `<select data-pz title="Elige una fecha en el calendario o «Por definir»" class="${m.plazo || m.plazo_txt ? '' : 'vacio'}">
+    <option value="" ${!m.plazo && !m.plazo_txt ? 'selected' : ''}>Elegir plazo…</option>
+    ${m.plazo ? `<option value="d" selected>${fmt(m.plazo)}</option>` : ''}
+    <option value="cal">📅 ${m.plazo ? 'Cambiar fecha…' : 'Elegir fecha…'}</option>
+    <option value="t:Por definir" ${pd ? 'selected' : ''}>Por definir</option>
+    ${otro ? `<option value="t:${esc(m.plazo_txt)}" selected>${esc(m.plazo_txt)}</option>` : ''}</select>`;
+}
 function filasMedidas() {
   $('#mtb').innerHTML = FORM.meds.map((m, i) => `<tr data-i="${i}"><td>${i + 1}</td>
     <td><textarea data-m="medida" rows="2">${esc(m.medida || '')}</textarea></td>
     <td><textarea data-m="responsable" rows="2">${esc(m.responsable || '')}</textarea></td>
-    <td><div class="pz"><input type="date" data-m="plazo" value="${esc(m.plazo || '')}" ${m.plazo_txt ? 'disabled' : ''} title="Elegir fecha en el calendario">
-      <select data-m="plazo_txt" title="O dejar el plazo por definir"><option value="">Con fecha</option><option value="Por definir" ${(m.plazo_txt || '').toUpperCase() === 'POR DEFINIR' ? 'selected' : ''}>Por definir</option>${m.plazo_txt && m.plazo_txt.toUpperCase() !== 'POR DEFINIR' ? `<option selected>${esc(m.plazo_txt)}</option>` : ''}</select></div></td>
+    <td><div class="pz">${pzOpciones(m)}<input type="date" class="pzd" data-pzd value="${esc(m.plazo || '')}" tabindex="-1" aria-hidden="true"></div></td>
     <td><select data-m="estado" class="me"><option value="">Elegir…</option>${L_MED.map(o => `<option ${m.estado === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>
     <td><span class="sit" data-sit></span></td>
     <td><textarea data-m="obs" rows="2">${esc(m.obs || '')}</textarea></td>
@@ -336,9 +345,20 @@ function onInput(ev) {
     if (k === 'calidad') FORM.autoCal = false;
     if (k === 'tipo' && (!FORM.ev.clasificacion || FORM.autoCla)) { const c = clasifDef(v); FORM.ev.clasificacion = c; FORM.autoCla = !!c; $('[data-k=clasificacion]').value = c; }
     if (k === 'clasificacion') FORM.autoCla = false;
+  } else if ('pz' in el.dataset || 'pzd' in el.dataset) {
+    if (!el.isConnected) return;
+    const tr = el.closest('tr'), m = FORM.meds[+tr.dataset.i], sel = tr.querySelector('[data-pz]'), d = tr.querySelector('[data-pzd]');
+    if ('pzd' in el.dataset) { if (!el.value || el.value === m.plazo) return; m.plazo = el.value; m.plazo_txt = ''; d.classList.remove('show'); }
+    else {
+      const v = el.value;
+      if (v === 'cal') { sel.outerHTML = pzOpciones(m); try { d.showPicker(); } catch (x) { d.classList.add('show'); d.focus(); } return; }
+      if (v.startsWith('t:')) { if (m.plazo_txt === v.slice(2) && !m.plazo) return; m.plazo = ''; m.plazo_txt = v.slice(2); d.value = ''; }
+      else if (v === '') { if (!m.plazo && !m.plazo_txt) return; m.plazo = ''; m.plazo_txt = ''; d.value = ''; }
+      else return;
+    }
+    tr.querySelector('[data-pz]').outerHTML = pzOpciones(m);
   } else if (el.dataset.m) {
     const tr = el.closest('tr'), i = +tr.dataset.i; FORM.meds[i][el.dataset.m] = el.value;
-    if (el.dataset.m === 'plazo_txt') { const d = tr.querySelector('[data-m=plazo]'); d.disabled = !!el.value; if (el.value) { d.value = ''; FORM.meds[i].plazo = ''; } }
   } else return;
   if (el.tagName === 'TEXTAREA') autosize(el);
   FORM.dirty = true; refrescarFicha();
@@ -353,7 +373,7 @@ function refrescarFicha() {
   $$('[data-fk]').forEach(l => { const r = REQ.find(x => x[0] === l.dataset.fk); l.classList.toggle('miss', !!r && !(e[r[0]] || '').toString().trim()); });
   $$('#mtb tr').forEach(tr => {
     const m = FORM.meds[+tr.dataset.i], s = situacion(m, hoy), sel = tr.querySelector('select.me');
-    sel.className = 'me ' + (m.estado || '').replace(' ', '');
+    sel.className = 'me ' + ({ 'Realizada': 'Realizada', 'En proceso': 'EnProceso', 'Sin evidencia': 'SinEvidencia' }[m.estado] || '');
     tr.querySelector('[data-sit]').outerHTML = `<span class="sit ${s ? s.c : ''}" data-sit>${s ? esc(s.t) : ''}</span>`;
     tr.classList.toggle('miss', medIncompleta(m));
   });
