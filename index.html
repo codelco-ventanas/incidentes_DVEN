@@ -32,7 +32,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .rail hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 8px;width:auto}
 /* cabecera */
 .top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:22px max(1.6vw,16px) 12px 92px;background:rgba(246,247,248,.92);backdrop-filter:blur(10px)}
-.top .grc{height:34px;width:auto;flex:none}
+.top .grc{height:42px;width:auto;flex:none;margin-left:6px}
 .brand{display:flex;align-items:center;gap:18px;flex:none}.brand img{width:auto}.brand img.l1{height:36px}.brand img.l2{height:34px}
 .bsep{width:1px;height:30px;background:#C9D1D6;flex:none}
 .bt b{font:800 15px/1.1 Montserrat;display:block;color:var(--ink)}.bt small{display:block;font:600 10px Montserrat;color:var(--mu2)}
@@ -217,7 +217,7 @@ table.ct{width:100%;border-collapse:collapse}
 @media (max-width:760px){
  .rail{top:auto;bottom:10px;left:10px;right:10px;transform:none;flex-direction:row;width:auto;border-radius:22px;padding:6px;justify-content:space-around}
  .rb .lb,.rail hr{display:none}
- .top,.page{padding-left:14px}.top .grc{display:none}.page{padding-bottom:90px}.kp{display:none}
+ .top,.page{padding-left:14px}.top .grc{height:30px}.page{padding-bottom:90px}.kp{display:none}
  .gr3,.gr4,.al,.al .ex,.adh{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}
 }
 @media print{.rail,.top .kp,.live,.savebar,.hact,.tri{display:none!important}.page,.top{padding-left:10px}}
@@ -271,6 +271,6 @@ table.ct{width:100%;border-collapse:collapse}
 <div id="modal"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=202612201628"></script>
+<script src="app.js?v=202612201634"></script>
 </body>
 </html>
