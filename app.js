@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612201641';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612201702';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 

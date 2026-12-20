@@ -1,0 +1,16 @@
+{
+  "name": "Incidentes DVEN · Seguimiento de medidas correctivas",
+  "short_name": "Incidentes DVEN",
+  "description": "Investigación de incidentes y medidas correctivas · DSSO División Ventanas",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F7F8",
+  "theme_color": "#1C2B33",
+  "lang": "es-CL",
+  "icons": [
+    { "src": "icono-grc-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icono-grc-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icono-grc-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
