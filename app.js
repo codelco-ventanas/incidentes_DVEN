@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612181802';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612201624';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -213,7 +213,7 @@ function vInicio() {
    <section class="cd dk"><div class="ch"><div><h3>Últimos eventos</h3><p>Los más recientes por fecha · clic para abrir la ficha</p></div><span class="tag">${EV.length} eventos registrados</span></div>
     <div class="nx">${ult}</div>
     <div class="ctas"><button type="button" class="cta" data-go="eventos">Ver lista de eventos ${ICON.arrow}</button><button type="button" class="cta ghost" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button></div></section>
-   <section class="cd"><div class="ch"><div><h3>Cumplimiento de medidas por Dirección</h3><p>Medidas realizadas sobre el total definido · clic en un dial para ver sus eventos</p></div><span class="tag">${pctTxt(pct(A.reduce((t, a) => t + a.k.r, 0), A.reduce((t, a) => t + a.k.n, 0)))} global</span></div>
+   <section class="cd"><div class="ch"><div><h3>Cumplimiento de medidas por Superintendencia/Dirección</h3><p>Medidas realizadas sobre el total definido · clic en un dial para ver sus eventos</p></div><span class="tag">${pctTxt(pct(A.reduce((t, a) => t + a.k.r, 0), A.reduce((t, a) => t + a.k.n, 0)))} global</span></div>
     <div class="minis">${dials}</div>
     <div class="ctas"><button type="button" class="cta lt" data-go="panel">Ver panel de indicadores ${ICON.arrow}</button></div></section>
   </div>
@@ -452,7 +452,7 @@ function vPanel() {
        <div class="ch" style="margin:18px 0 8px"><div><h3>CTP / STP / Incidente operacional</h3><p>Eventos por clasificación</p></div></div>
        <div style="display:flex;gap:8px;flex-wrap:wrap">${cl.map(([c, x]) => `<span class="st ${clClass(c)}" style="font-size:12px;padding:7px 12px">${esc(clTxt(c))} · ${x}</span>`).join('')}</div></section>
       <section class="cd bars"><div class="ch"><div><h3>Eventos por mes</h3><p>Según el estado de sus medidas correctivas</p></div></div>${barrasMes(A)}</section></div>
-     <div class="pg2b">${tablaGrupo(A, dirKey, 'Cumplimiento por Dirección / Superintendencia', 'Dirección / Superintendencia')}${tablaGrupo(A, e => e.empresa, 'Cumplimiento por empresa', 'Empresa')}</div>`;
+     <div class="pg2b">${tablaGrupo(A, dirKey, 'Cumplimiento por Superintendencia/Dirección', 'Superintendencia/Dirección')}${tablaGrupo(A, e => e.empresa, 'Cumplimiento por empresa', 'Empresa')}</div>`;
     bindPanel(draw);
   };
   draw();
