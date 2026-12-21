@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612201702';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612211002';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -603,6 +603,43 @@ document.addEventListener('click', async ev => {
 });
 $('#view').addEventListener('input', onInput); $('#view').addEventListener('change', onInput);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarHist(); if ((e.ctrlKey || e.metaKey) && e.key === 's' && FORM) { e.preventDefault(); if (FORM.dirty) guardar(); } });
+
+/* ---------------- sonidos ----------------
+   Uno al pasar sobre los menús y botones, otro al hacer clic. Se pueden silenciar desde el menú (queda guardado en este navegador).
+   Los navegadores solo permiten sonido después del primer clic o tecla en la página. */
+const SND = { on: localStorage.getItem('inc_sonido') !== '0', ctx: null, buf: {}, ult: null, t: 0 };
+window.SND = SND;
+function sonidoUI() { $$('[data-sonido]').forEach(b => b.setAttribute('aria-pressed', SND.on)); $$('[data-sonidotxt]').forEach(s => s.textContent = SND.on ? 'activado' : 'silenciado'); }
+async function sonidoIniciar() {
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
+  try {
+    SND.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    await Promise.all([['clic', 'sonidos/clic.mp3'], ['pasar', 'sonidos/pasar.mp3']].map(async ([k, u]) => { SND.buf[k] = await SND.ctx.decodeAudioData(await (await fetch(u)).arrayBuffer()); }));
+  } catch (e) { console.warn('sonido no disponible', e); }
+}
+function sonar(k, vol) {
+  if (!SND.on || !SND.ctx || !SND.buf[k] || SND.ctx.state !== 'running') return;
+  const s = SND.ctx.createBufferSource(), g = SND.ctx.createGain(); g.gain.value = vol; s.buffer = SND.buf[k]; s.connect(g).connect(SND.ctx.destination); s.start();
+}
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, sonidoIniciar, { capture: true, passive: true }));
+const HOVER = '.rail .rb, .kp button, .cta, .open, .mini, .nx button, .pl li button, .lnk, .addm, .del';
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest(HOVER);
+  if (el === SND.ult) return; SND.ult = el;
+  if (!el || el.disabled) return;
+  const now = performance.now(); if (now - SND.t < 70) return; SND.t = now;
+  sonar('pasar', .45);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-sonido]')) return;
+  const el = e.target.closest('button, a, [data-flash], [data-go], [data-dir], th[data-sort], select, input[type=checkbox], input[type=date]');
+  if (el && !el.disabled) sonar('clic', .55);
+}, true);
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-sonido]')) return;
+  SND.on = !SND.on; localStorage.setItem('inc_sonido', SND.on ? '1' : '0'); sonidoUI(); sonidoIniciar().then(() => sonar('clic', .55));
+});
+sonidoUI();
 
 /* ---------------- acceso ---------------- */
 function salir(expirada) {
