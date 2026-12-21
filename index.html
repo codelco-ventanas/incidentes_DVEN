@@ -38,12 +38,19 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .rb[data-sonido] .mute{display:none}.rb[data-sonido][aria-pressed="false"] .mute{display:inline}.rb[data-sonido][aria-pressed="false"] .ondas{display:none}
 .rail hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 8px;width:auto}
 /* cabecera */
-.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:22px max(1.6vw,16px) 12px 92px;background:rgba(246,247,248,.92);backdrop-filter:blur(10px)}
+.top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:nowrap;padding:22px max(1.6vw,16px) 12px 92px;background:rgba(246,247,248,.92);backdrop-filter:blur(10px)}
 .top .grc{height:42px;width:auto;flex:none;margin-left:6px}
 .brand{display:flex;align-items:center;gap:18px;flex:none}.brand img{width:auto}.brand img.l1{height:36px}.brand img.l2{height:34px}
 .bsep{width:1px;height:30px;background:#C9D1D6;flex:none}
 .bt b{font:800 15px/1.1 Montserrat;display:block;color:var(--ink)}.bt small{display:block;font:600 10px Montserrat;color:var(--mu2)}
-.kp{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.kp{display:flex;flex-wrap:nowrap;gap:8px;margin-left:auto;flex:none}.top .live,.top .grc{flex:none}.brand{flex:none!important}.brand img{flex:none}.bt b,.bt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* cabecera siempre en una fila: si no cabe, app.js la compacta por pasos (c1…c5) en vez de saltar de línea */
+.top.c1 .kp .kt{font-size:9px}.top.c1 .kp button{padding-right:10px;gap:6px}
+.top.c2 .live{font-size:0;gap:0;padding:7px}
+.top.c3 .bt small{display:none}
+.top.c4 .kp .kt{display:none}.top.c4 .kp button{padding:4px}
+.top.c5 .kp{display:none}.top.c5 .live{margin-left:auto}
+.top.c6 .bsep,.top.c6 .bt{display:none}
 .kp button{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);background:#fff;border-radius:999px;padding:4px 14px 4px 6px;min-height:42px;box-shadow:var(--sh);cursor:pointer;text-align:left}
 .kp button:hover{border-color:var(--or)}
 .kp .kn{display:flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:6px 9px}
@@ -225,7 +232,7 @@ table.ct{width:100%;border-collapse:collapse}
 @media (max-width:760px){
  .rail{top:auto;bottom:10px;left:10px;right:10px;transform:none;flex-direction:row;width:auto;border-radius:22px;padding:6px;justify-content:space-around}
  .rb .lb,.rail hr{display:none}
- .top,.page{padding-left:14px}.top .grc{height:30px}.page{padding-bottom:90px}.kp{display:none}
+ .top,.page{padding-left:14px}.top .grc{height:30px}.bt small{display:none}.page{padding-bottom:90px}.kp{display:none}
  .gr3,.gr4,.al,.al .ex,.adh{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}
 }
 @media print{.rail,.top .kp,.live,.savebar,.hact,.tri{display:none!important}.page,.top{padding-left:10px}}
@@ -280,6 +287,6 @@ table.ct{width:100%;border-collapse:collapse}
 <div id="modal"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=202612211002"></script>
+<script src="app.js?v=202612211038"></script>
 </body>
 </html>

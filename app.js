@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612211002';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612211038';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -156,9 +156,19 @@ function render() {
   ({ inicio: vInicio, eventos: vEventos, panel: vPanel, adherencia: vAdherencia, ficha: () => vFicha(r.id) })[V]();
   window.scrollTo({ top: 0 });
 }
+/* mantiene la cabecera en una sola fila en cualquier navegador, tamaño de letra o zoom */
+function ajustarCabecera() {
+  const t = $('.top'); if (!t) return;
+  const cabe = () => t.scrollWidth <= t.clientWidth + 1 && [...t.children].every(e => e.getBoundingClientRect().right <= t.getBoundingClientRect().right + 1);
+  let n = 0; t.classList.remove('c1', 'c2', 'c3', 'c4', 'c5', 'c6');
+  while (!cabe() && n < 6) { n++; for (let i = 1; i <= n; i++) t.classList.add('c' + i); }
+}
+window.addEventListener('resize', ajustarCabecera);
+if (document.fonts) document.fonts.ready.then(ajustarCabecera);
 function kpis() {
   const A = all(), n = A.reduce((t, x) => t + x.k.n, 0), r = A.reduce((t, x) => t + x.k.r, 0), v = A.reduce((t, x) => t + x.k.venc, 0);
-  const chip = (go, b, l, c) => `<button type="button" data-go="${go}" class="${c}"><span class="kn"><b>${b}</b></span><span class="kt">${l}</span></button>`;
+  const chip = (go, b, l, c) => `<button type="button" data-go="${go}" class="${c}" title="${l.replace('<br>', ' ')}"><span class="kn"><b>${b}</b></span><span class="kt">${l}</span></button>`;
+  requestAnimationFrame(ajustarCabecera);
   $('#kp').innerHTML = chip('eventos', EV.length, 'Eventos<br>registrados', 'te') + chip('panel', n, 'Medidas<br>correctivas', '') + chip('panel', pctTxt(pct(r, n)), 'Cumplimiento<br>de medidas', 'or') + chip('panel', v, 'Medidas<br>vencidas', 'rd');
 }
 const head = (small, title, act = '') => { $('#rt').innerHTML = `<small>${esc(small)}</small>${esc(title)}`; $('#hact').innerHTML = act; };
