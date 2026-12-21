@@ -36,6 +36,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .rb .lb small{display:block;font-size:10px;font-weight:500;color:#AEB8BE}
 .rb:hover .lb,.rb:focus-visible .lb{opacity:1;transform:translate(0,-50%)}
 .rb[data-sonido] .mute{display:none}.rb[data-sonido][aria-pressed="false"] .mute{display:inline}.rb[data-sonido][aria-pressed="false"] .ondas{display:none}
+a.rb{text-decoration:none}
 .rail hr{border:0;border-top:1px solid rgba(255,255,255,.12);margin:4px 8px;width:auto}
 /* cabecera */
 .top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;flex-wrap:nowrap;padding:22px max(1.6vw,16px) 12px 92px;background:rgba(246,247,248,.92);backdrop-filter:blur(10px)}
@@ -253,6 +254,8 @@ table.ct{width:100%;border-collapse:collapse}
 </div>
 
 <nav class="rail" aria-label="Navegación principal">
+ <a class="rb" href="https://codelco-ventanas.github.io/Portal_SSO/" data-portal><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 19l-7-7 7-7"/><path d="M3 12h11a7 7 0 0 1 7 7v1"/></svg><span class="lb">Volver al Portal SSO<small>Portal de Seguridad y Salud Ocupacional</small></span></a>
+ <hr>
  <button type="button" class="rb" data-go="inicio"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><span class="lb">Inicio</span></button>
  <button type="button" class="rb" data-go="eventos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span class="lb">Lista de eventos<small>Fichas Flash y medidas correctivas</small></span></button>
  <button type="button" class="rb" data-go="nuevo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span class="lb">Agregar nuevo evento</span></button>
@@ -287,6 +290,6 @@ table.ct{width:100%;border-collapse:collapse}
 <div id="modal"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=202612211038"></script>
+<script src="app.js?v=202612211048"></script>
 </body>
 </html>
