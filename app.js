@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la contraseña de acceso (ver supabase.sql). */
 'use strict';
-const VERSION = '202612211048';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612211052';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -615,11 +615,11 @@ $('#view').addEventListener('input', onInput); $('#view').addEventListener('chan
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarHist(); if ((e.ctrlKey || e.metaKey) && e.key === 's' && FORM) { e.preventDefault(); if (FORM.dirty) guardar(); } });
 
 /* ---------------- sonidos ----------------
-   Uno al pasar sobre los menús y botones, otro al hacer clic. Se pueden silenciar desde el menú (queda guardado en este navegador).
+   Uno al pasar sobre los menús y botones, otro al hacer clic. 
    Los navegadores solo permiten sonido después del primer clic o tecla en la página. */
-const SND = { on: localStorage.getItem('inc_sonido') !== '0', ctx: null, buf: {}, ult: null, t: 0 };
+const SND = { on: true, ctx: null, buf: {}, ult: null, t: 0 };
+localStorage.removeItem('inc_sonido');
 window.SND = SND;
-function sonidoUI() { $$('[data-sonido]').forEach(b => b.setAttribute('aria-pressed', SND.on)); $$('[data-sonidotxt]').forEach(s => s.textContent = SND.on ? 'activado' : 'silenciado'); }
 async function sonidoIniciar() {
   if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume(); return; }
   try {
@@ -641,15 +641,9 @@ document.addEventListener('mouseover', e => {
   sonar('pasar', .45);
 });
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-sonido]')) return;
   const el = e.target.closest('button, a, [data-flash], [data-go], [data-dir], th[data-sort], select, input[type=checkbox], input[type=date]');
   if (el && !el.disabled) sonar('clic', .55);
 }, true);
-document.addEventListener('click', e => {
-  if (!e.target.closest('[data-sonido]')) return;
-  SND.on = !SND.on; localStorage.setItem('inc_sonido', SND.on ? '1' : '0'); sonidoUI(); sonidoIniciar().then(() => sonar('clic', .55));
-});
-sonidoUI();
 
 /* ---------------- acceso ---------------- */
 function salir(expirada) {
