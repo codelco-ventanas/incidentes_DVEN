@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la cuenta de quien está conectado (ver supabase.sql). */
 'use strict';
-const VERSION = '202612291140';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612291141';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -10,7 +10,7 @@ const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 const DIRS = ['SUPERINTENDENCIA DE OPERACIONES', 'SUPERINTENDENCIA DE MANTENIMIENTO Y PROYECTOS', 'DIRECCIÓN DE SERVICIOS Y LOGÍSTICA', 'DIRECCIÓN DE ABASTECIMIENTO',
   'CALIDAD Y BALANCE METALÚRGICO', 'DIRECCIÓN DE SEGURIDAD Y SALUD OCUPACIONAL', 'DIRECCIÓN DE GESTIÓN PERSONAS', 'DIRECCIÓN GESTIÓN COMUNITARIA',
   'DIRECCIÓN DE COMUNICACIONES', 'DIRECCIÓN DE AMBIENTE Y TERRITORIO'];
-const ASESORES = ['JUDITH OLMOS FERRADA', 'VALERIA SOTO CONTRERAS', 'IAN VEGA MENDOZA', 'JAVIERA SÁEZ AHUMADA', 'PAULO LEMUS VILLALOBOS', 'SEBASTIÁN VILCHEZ',
+const ASESORES = ['JUDITH OLMOS FERRADA', 'VALERIA SOTO CONTRERAS', 'IAN VEGA MENDOZA', 'JAVIERA SÁEZ AHUMADA', 'PAULO LEMUS VILLALOBOS', 'SEBASTIÁN VILCHES VERGARA',
   'DIEGO VILLARROEL NAVARRO', 'ANDRÉS GUERRA CISTERNAS', 'FELIPE RUBILAR VERDEJO'];
 /* Procedimiento 2.2.2: tipo → días hábiles para el informe */
 const TIPOS = [['ACCIDENTE FATAL O GRAVE', 20], ['EVENTO SIGNIFICATIVO CON LESIÓN', 15], ['EVENTO SIGNIFICATIVO SIN LESIÓN', 10],
