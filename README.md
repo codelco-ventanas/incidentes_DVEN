@@ -6,9 +6,10 @@ Es una página estática publicada en GitHub Pages; los datos se guardan en Supa
 **Dirección:** https://codelco-ventanas.github.io/incidentes_DVEN/
 
 ## Acceso
-- Se entra con la contraseña del equipo y el nombre de la persona. El nombre queda registrado en cada cambio.
-- Sin la contraseña, los datos no se pueden leer: las tablas son privadas y la página solo usa funciones que validan la contraseña.
-- Para cambiar la contraseña, ver `supabase.sql`.
+- Se entra con el usuario y la clave del MUP, la misma cuenta del Reporte de Incidentes. Quien ya ingresó en uno de esos sitios entra directo.
+- Solo entran las personas autorizadas (tabla `sso_acceso`), las mismas en Registro de Empresas. La base lo valida en cada operación: sin una cuenta autorizada no se puede leer ni cambiar nada.
+- El nombre que queda en cada cambio es el de la cuenta conectada.
+- Para dar o quitar acceso, ver `supabase.sql`.
 
 ## Qué se puede hacer
 - **Inicio:** últimos eventos, cumplimiento por Dirección, medidas vencidas, fichas incompletas y verificaciones pendientes.

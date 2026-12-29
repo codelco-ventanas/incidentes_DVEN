@@ -208,7 +208,16 @@ table.ct{width:100%;border-collapse:collapse}
 .lgc{width:min(420px,100%);background:#fff;border:1px solid var(--bd);border-radius:26px;box-shadow:0 24px 60px rgba(28,43,51,.14);padding:30px 30px 26px;display:flex;flex-direction:column;gap:14px}
 .lgc img{height:40px;width:auto}.lgl{display:flex;align-items:center;gap:16px}
 .lgc h2{margin:6px 0 0;font:800 22px/1.15 Montserrat;letter-spacing:-.01em}.lgc p{margin:0;color:var(--mu2);font-size:12px}
-.lgc .err{color:var(--no);font:700 12px Montserrat;min-height:16px}
+.lgc .err{color:var(--no);font:700 12px/1.45 Montserrat;min-height:16px;overflow-wrap:anywhere}.lgc .err.ok{color:#0B4F58}
+#lgk{display:flex;flex-direction:column;gap:12px}.lgc .fld>span{font-size:12px}.lgc .fld input{min-height:46px;font-size:14px}.lgc a{color:#00737F;font:600 12.5px Montserrat;align-self:center;text-underline-offset:3px}
+.lga{border-top:1px solid var(--bd);padding-top:14px;display:flex;flex-direction:column;gap:8px}.lga b{font:700 13px Montserrat}.lga .cta{align-self:flex-start}
+#lgsm{font:500 12.5px/1.5 Montserrat;color:#0B4F58;overflow-wrap:anywhere}#lgsm b{font-size:inherit}#lgsm.no{color:var(--no)}#lgsm:empty{display:none}
+#login{overflow:auto}@media (max-width:760px){.lgc{padding:22px 20px}.lgc .fld input{font-size:16px}}
+/* cuenta conectada (igual que en el MUP) */
+#usr{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);color:#fff;font:700 13px Montserrat;cursor:pointer;padding:0}#usr[aria-expanded=true]{box-shadow:0 0 0 3px rgba(0,152,170,.35)}
+#usm{position:fixed;z-index:60;width:290px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--bd);border-radius:20px;padding:18px;box-shadow:0 18px 44px rgba(28,43,51,.2);font:500 13px/1.45 Montserrat;color:var(--ink)}
+#usm b{display:block;font:700 15px/1.3 Montserrat;text-transform:capitalize}#usm p{margin:2px 0 0;color:var(--mu2);font-size:12.5px;overflow-wrap:anywhere}
+#usm button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--bd);background:none;font:600 13.5px Montserrat;color:var(--ink);padding:12px 0 2px;min-height:44px;margin-top:12px;cursor:pointer}#usm button:hover{color:var(--or)}
 /* historial */
 #lgs{position:fixed;inset:0;background:rgba(19,50,79,.18);z-index:60}
 #lgd{position:fixed;top:0;right:0;bottom:0;width:min(470px,100%);background:#fff;box-shadow:-14px 0 34px rgba(19,50,79,.25);z-index:61;display:flex;flex-direction:column}
@@ -235,20 +244,26 @@ table.ct{width:100%;border-collapse:collapse}
  .top,.page{padding-left:14px}.top .grc{height:30px}.bt small{display:none}.page{padding-bottom:90px}.kp{display:none}
  .gr3,.gr4,.al,.al .ex,.adh{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}
 }
-@media print{.rail,.top .kp,.live,.savebar,.hact,.tri{display:none!important}.page,.top{padding-left:10px}}
+@media print{.rail,#usr,.top .kp,.live,.savebar,.hact,.tri{display:none!important}.page,.top{padding-left:10px}}
 </style>
 </head>
 <body>
 <div class="tri"><i></i><i></i><i></i></div>
 
 <div id="login">
- <form class="lgc" id="lgf" autocomplete="on">
+ <form class="lgc" id="lgf" autocomplete="on" novalidate>
   <div class="lgl"><img src="logo_codelco_ventanas.png" alt="Codelco Ventanas"><img src="logo_grc_transparente.png" alt="GRC Gestión Riesgos Codelco" style="height:34px;margin-left:auto"></div>
   <div><h2>Incidentes DVEN</h2><p>Seguimiento de investigaciones y medidas correctivas · Dirección de Seguridad y Salud Ocupacional</p></div>
-  <label class="fld"><span>Contraseña de acceso</span><input type="password" id="lgpw" autocomplete="current-password" required></label>
-  <label class="fld"><span>Tu nombre (queda registrado en cada cambio que guardes)</span><select id="lgnm" required></select></label>
-  <div class="err" id="lgerr" role="alert"></div>
-  <button class="cta" type="submit" id="lgbtn">Entrar</button>
+  <p class="lgw" id="lgw" role="status" hidden>Verificando tu sesión…</p>
+  <div id="lgk">
+   <label class="fld"><span>Usuario</span><input type="text" id="lgus" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="nombre@contratistas.codelco.cl"></label>
+   <label class="fld"><span>Clave</span><input type="password" id="lgpw" autocomplete="current-password" maxlength="60"></label>
+   <p>Usa la misma cuenta del MUP y del Reporte de Incidentes.</p>
+   <div class="err" id="lgerr" role="alert"></div>
+   <button class="cta" type="submit" id="lgbtn">Ingresar</button>
+   <div class="lga"><b>¿Es tu primera vez o la olvidaste?</b><p>Te enviamos un enlace a tu correo para que crees tu clave.</p><button type="button" class="cta ghost2 sm" id="lgsc">Solicitar clave</button><div id="lgsm" role="status"></div></div>
+   <a href="https://codelco-ventanas.github.io/Portal_SSO/">Regresar al Portal</a>
+  </div>
  </form>
 </div>
 
@@ -268,6 +283,7 @@ table.ct{width:100%;border-collapse:collapse}
  <div class="brand"><img class="l1" src="logo_codelco_ventanas.png" alt="Codelco Ventanas"><span class="bsep"></span><div class="bt"><b>Incidentes DVEN</b><small>División Ventanas · Dirección de Seguridad y Salud Ocupacional</small></div></div>
  <div class="kp" id="kp"></div>
  <span class="live" id="live">Conectando…</span>
+ <button type="button" id="usr" aria-haspopup="true" aria-expanded="false" hidden></button>
  <img class="grc" src="logo_grc_transparente.png" alt="GRC Gestión Riesgos Codelco">
 </header>
 
@@ -284,8 +300,9 @@ table.ct{width:100%;border-collapse:collapse}
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div id="modal"></div>
+<div id="usm" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=202612211052"></script>
+<script src="app.js?v=202612291140"></script>
 </body>
 </html>
