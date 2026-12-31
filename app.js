@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la cuenta de quien está conectado (ver supabase.sql). */
 'use strict';
-const VERSION = '202612291141';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612311100';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -707,7 +707,7 @@ $('#lgsc').addEventListener('click', async () => {
   OCUPADO = true; b.disabled = true; b.textContent = 'Enviando…'; $('#lgerr').textContent = '';
   let r; try { r = await llamar('mup_solicitar', { p_correo: us }); } catch (e) { console.error(e); r = { error: RED }; }
   OCUPADO = false; b.disabled = false; b.textContent = 'Solicitar clave'; m.classList.toggle('no', !r.ok);
-  m.innerHTML = r.ok ? `${r.reciente ? 'Hace un momento enviamos' : 'Enviamos'} un correo a <b>${esc(r.correo)}</b> con el enlace para crear tu clave. Vence en 24 horas. Cuando la crees, vuelve a esta página. Si no llega en unos minutos, revisa el correo no deseado.` : esc(r.error || RED);
+  m.innerHTML = r.ok ? `${r.reciente ? 'Hace un momento enviamos' : 'Enviamos'} un correo a <b>${esc(r.correo)}</b> con el enlace para crear tu clave de ingreso a las aplicaciones del Portal SSO. Vence en 24 horas. Cuando la crees, vuelve a esta página. Si no llega en unos minutos, revisa el correo no deseado.` : esc(r.error || RED);
   m.scrollIntoView({ block: 'nearest' });
 });
 /* si mientras tanto ingresa en el MUP o crea su clave en otra pestaña, entra aquí sin escribirla de nuevo */
