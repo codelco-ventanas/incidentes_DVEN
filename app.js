@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la cuenta de quien está conectado (ver supabase.sql). */
 'use strict';
-const VERSION = '202612311715';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612311830';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -141,7 +141,6 @@ let V = 'inicio', FORM = null;
 function ruta() {
   const h = location.hash.replace(/^#\/?/, '');
   if (/^flash\/\d+$/.test(h)) return { v: 'ficha', id: +h.split('/')[1] };
-  if (h === 'nuevo') return { v: 'ficha', id: null };
   return { v: ['eventos', 'panel', 'adherencia', 'inicio'].includes(h) ? h : 'inicio' };
 }
 const ir = h => { if (location.hash !== '#/' + h) location.hash = '#/' + h; else render(); };
@@ -162,7 +161,7 @@ window.addEventListener('beforeunload', e => { if (FORM && FORM.dirty) { e.preve
 function render() {
   if (!LOADED) return;
   const r = ruta(); V = r.v;
-  $$('.rail [data-go]').forEach(b => { const on = b.dataset.go === V || (V === 'ficha' && b.dataset.go === (r.id ? 'eventos' : 'nuevo')); b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  $$('.rail [data-go]').forEach(b => { const on = b.dataset.go === V || (V === 'ficha' && b.dataset.go === 'eventos'); b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   kpis();
   if (V !== 'ficha') FORM = null;
   ({ inicio: vInicio, eventos: vEventos, panel: vPanel, adherencia: vAdherencia, ficha: () => vFicha(r.id) })[V]();
@@ -234,7 +233,7 @@ function vInicio() {
   <div class="hg">
    <section class="cd dk"><div class="ch"><div><h3>Últimos eventos</h3><p>Los más recientes por fecha · clic para abrir la ficha</p></div><span class="tag">${EV.length} eventos registrados</span></div>
     <div class="nx">${ult}</div>
-    <div class="ctas"><button type="button" class="cta" data-go="eventos">Ver lista de eventos ${ICON.arrow}</button><button type="button" class="cta ghost" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button></div></section>
+    <div class="ctas"><button type="button" class="cta" data-go="eventos">Ver lista de eventos ${ICON.arrow}</button></div></section>
    <section class="cd"><div class="ch"><div><h3>Cumplimiento de medidas por Superintendencia/Dirección</h3><p>Medidas realizadas sobre el total definido · clic en un dial para ver sus eventos</p></div><span class="tag">${pctTxt(pct(A.reduce((t, a) => t + a.k.r, 0), A.reduce((t, a) => t + a.k.n, 0)))} global</span></div>
     <div class="minis">${dials}</div>
     <div class="ctas"><button type="button" class="cta lt" data-go="panel">Ver panel de indicadores ${ICON.arrow}</button></div></section>
@@ -250,7 +249,7 @@ function vInicio() {
 const LF = { q: '', dir: '', clas: '', ficha: '', inf: '', est: '', sort: 'id', dirn: -1 };
 function vEventos() {
   head('Investigación de incidentes · División Ventanas', 'Lista de eventos',
-    `<button type="button" class="cta ghost2 sm" data-xls>${ICON.dl} Descargar Excel</button><button type="button" class="cta sm" data-go="nuevo">${ICON.plus} Agregar nuevo evento</button>`);
+    `<button type="button" class="cta ghost2 sm" data-xls>${ICON.dl} Descargar Excel</button>`);
   const sel = (k, lbl, opts) => `<label>${lbl}<select data-lf="${k}" class="${LF[k] ? 'on' : ''}"><option value="">Todos</option>${opts.map(o => `<option ${LF[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
   $('#view').innerHTML = `<div class="fb">
     <label>Buscar<input type="search" data-lf="q" value="${esc(LF.q)}" placeholder="Empresa, descripción o medida (ej.: andamio)" class="${LF.q ? 'on' : ''}"></label>
@@ -285,17 +284,15 @@ function tablaEventos() {
 }
 
 /* ---------------- FICHA ---------------- */
-function nuevoForm() { return { ev: { id: null, fecha: hoyISO() }, meds: [{}], version: null, dirty: false, nuevo: true }; }
+/* Los eventos no se crean aquí: llegan solos desde el Informe Flash al aprobarse (inc_desde_flash) */
 function vFicha(id) {
-  if (id != null) {
-    const e = EV.find(x => x.id === id);
-    if (!e) { head('Ficha', `Flash N° ${nF(id)}`); $('#view').innerHTML = `<div class="cd"><div class="empty">El Flash N° ${nF(id)} no existe o fue eliminado.</div><div class="ctas"><button class="cta lt" data-go="eventos">Volver a la lista</button></div></div>`; return; }
-    if (!FORM || FORM.ev.id !== id || !FORM.dirty) FORM = { ev: { ...e }, meds: (MED[id] || []).map(m => ({ ...m })), version: e.actualizado, dirty: false, nuevo: false };
-  } else if (!FORM || !FORM.nuevo) FORM = nuevoForm();
+  const reg = EV.find(x => x.id === id);
+  if (!reg) { head('Ficha', `Flash N° ${nF(id)}`); $('#view').innerHTML = `<div class="cd"><div class="empty">El Flash N° ${nF(id)} no existe o fue eliminado.</div><div class="ctas"><button class="cta lt" data-go="eventos">Volver a la lista</button></div></div>`; return; }
+  if (!FORM || FORM.ev.id !== id || !FORM.dirty) FORM = { ev: { ...reg }, meds: (MED[id] || []).map(m => ({ ...m })), version: reg.actualizado, dirty: false };
   if (!FORM.meds.length) FORM.meds.push({});
-  const e = FORM.ev, nuevo = FORM.nuevo;
-  head(nuevo ? 'Se asigna el siguiente N° Flash al guardar' : 'Ficha del evento', nuevo ? 'Nuevo evento' : `Flash N° ${nF(e.id)}`,
-    `<button type="button" class="cta ghost2 sm" data-go="eventos">${ICON.back} Volver a la lista de eventos</button>${nuevo ? '' : `<button type="button" class="cta danger sm" data-del>${ICON.trash} Eliminar evento</button>`}`);
+  const e = FORM.ev;
+  head('Ficha del evento', `Flash N° ${nF(e.id)}`,
+    `<button type="button" class="cta ghost2 sm" data-go="eventos">${ICON.back} Volver a la lista de eventos</button><button type="button" class="cta danger sm" data-del>${ICON.trash} Eliminar evento</button>`);
   const opt = (list, v, ph = 'Elegir…') => `<option value="">${ph}</option>` + list.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('') + (v && !list.includes(v) ? `<option selected>${esc(v)}</option>` : '');
   const f = (k, lbl, inner, req = true, cls = '') => `<label class="fld ${cls}" data-fk="${k}"><span>${esc(lbl)}${req ? ' <em>*</em>' : ''}</span>${inner}</label>`;
   const sl = (k, list, cls = '') => `<select data-k="${k}" class="${cls}">${opt(list, e[k])}</select>`;
@@ -304,7 +301,7 @@ function vFicha(id) {
   const empresas = [...new Set(EV.map(x => (x.empresa || '').toUpperCase()).filter(Boolean))].sort();
   $('#view').innerHTML = `
   <section class="cd sec">
-   <div class="fh" style="margin-bottom:14px"><span class="fnum${nuevo ? '' : yF(e.id)}">${nuevo ? '+' : nF(e.id)}</span><div style="flex:1"><div style="font:800 16px Montserrat" id="ftit"></div><div class="meta" id="fmeta"></div></div><div id="fchips" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end"></div></div>
+   <div class="fh" style="margin-bottom:14px"><span class="fnum${yF(e.id)}">${nF(e.id)}</span><div style="flex:1"><div style="font:800 16px Montserrat" id="ftit"></div><div class="meta" id="fmeta"></div></div><div id="fchips" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end"></div></div>
    <div class="sbar">Identificación del evento</div>
    <div class="gr3" style="margin-bottom:12px">${f('fecha', 'Fecha del evento', dt('fecha'))}${f('empresa', 'Empresa', `<input type="text" data-k="empresa" class="up" list="dl-emp" value="${esc((e.empresa || '').toUpperCase())}" placeholder="Escribe o elige">`)}${f('direccion', 'Dirección / Superintendencia', sl('direccion', DIRS))}</div>
    <div class="gr4" style="margin-bottom:12px">${f('tipo', 'Tipo de incidente', sl('tipo', TIPOS.map(t => t[0])))}${f('clasificacion', 'CTP / STP / Incidente operacional', sl('clasificacion', CLASIF, 'sv'))}${f('asesor', 'Asesor del área', sl('asesor', ASESORES))}${f('responsable_inv', 'Responsable de la investigación', tx('responsable_inv', 'up'))}</div>
@@ -388,7 +385,7 @@ function onInput(ev) {
 function refrescarFicha() {
   const e = FORM.ev, k = calc(e, FORM.meds), hoy = hoyISO();
   $('#ftit').textContent = [e.empresa, fmt(e.fecha)].filter(Boolean).join(' · ') || 'Completa los datos del evento';
-  $('#fmeta').textContent = FORM.nuevo ? 'Evento nuevo, aún sin guardar' : `Última modificación: ${new Date(e.actualizado).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}${e.actualizado_por ? ' · ' + e.actualizado_por : ''}`;
+  $('#fmeta').textContent = `Última modificación: ${new Date(e.actualizado).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}${e.actualizado_por ? ' · ' + e.actualizado_por : ''}`;
   $('#fchips').innerHTML = `<div class="chl"><small>Clasificación</small>${clChip(e.clasificacion)}</div><div class="chl"><small>Estado medidas correctivas</small>${estChip(k.estado)}</div><div class="chl"><small>Ficha</small>${fichaChip(k.completa)}</div>`;
   $$('#view select.sv').forEach(s => { s.classList.remove('okp', 'nop', 'grp', 'ctp', 'stp', 'io'); const c = s.dataset.k === 'clasificacion' ? clClass(s.value) : stClass(s.value); if (c) s.classList.add(c); });
   const pl = plazoInforme(e); $('#plazo').innerHTML = pl ? `${fmt(pl)}${e.entrega_informe ? '' : dias(hoy, pl) < 0 ? ` <span class="st nop">vencido hace ${-dias(hoy, pl)} días</span>` : ''}` : 'Se calcula con la fecha y el tipo de incidente';
@@ -402,7 +399,7 @@ function refrescarFicha() {
   $('#msum').innerHTML = k.n ? `Resumen: <span class="st ln">${k.n} medida${k.n > 1 ? 's' : ''}</span><span class="st okp">${k.r} realizada${k.r === 1 ? '' : 's'}</span><span class="st yep">${k.p} en proceso</span><span class="st nop">${k.s} sin evidencia</span>${k.venc ? `<span class="st no">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : ''}<span style="margin-left:6px">Cumplimiento</span>${barra(k.cum)}` : 'Aún no hay medidas correctivas definidas.';
   $('#pie').className = 'pie ' + (k.completa ? 'ok' : 'no');
   $('#pie').innerHTML = k.completa ? '✓ Ficha completa' : `Falta completar: ${k.falta.map(esc).join(' · ')}`;
-  $('#smsg').innerHTML = FORM.dirty ? '<b>●</b> Hay cambios sin guardar' : FORM.nuevo ? 'Completa la ficha y presiona Guardar' : 'Sin cambios pendientes';
+  $('#smsg').innerHTML = FORM.dirty ? '<b>●</b> Hay cambios sin guardar' : 'Sin cambios pendientes';
   $('[data-save]').disabled = !FORM.dirty; $('[data-desc]').disabled = !FORM.dirty;
 }
 async function guardar(forzar) {
@@ -424,9 +421,8 @@ async function guardar(forzar) {
       return false;
     }
     await cargar();
-    const nuevo = FORM.nuevo; FORM.dirty = false; FORM = null;
-    toast(nuevo ? `Evento guardado como Flash N° ${nF(r.id)}` : `Flash N° ${nF(r.id)} guardado`);
-    if (nuevo) { SKIP = true; location.hash = '#/flash/' + r.id; PREV = location.hash; }
+    FORM.dirty = false; FORM = null;
+    toast(`Flash N° ${nF(r.id)} guardado`);
     render(); return true;
   } catch (err) { console.error(err); toast('No se pudo guardar: ' + (err.message || err), true); setLive(false); return false; }
   finally { const b = $('[data-save]'); if (b) { b.innerHTML = `${ICON.save} Guardar cambios`; b.disabled = !(FORM && FORM.dirty); } }
@@ -626,7 +622,7 @@ async function excel() {
 document.addEventListener('click', async ev => {
   const t = ev.target.closest('[data-go],[data-flash],[data-dir],[data-hist],[data-histx],[data-xls],[data-save],[data-desc],[data-del],[data-addm],[data-delm]');
   if (!t) { if (ev.target.id === 'lgs') cerrarHist(); return; }
-  if (t.dataset.go) { if (t.dataset.go === 'nuevo' && FORM && FORM.nuevo && !FORM.dirty) FORM = null; ir(t.dataset.go); }
+  if (t.dataset.go) ir(t.dataset.go);
   else if (t.dataset.flash) { cerrarHist(); ir('flash/' + t.dataset.flash); }
   else if (t.dataset.dir) { Object.keys(PF).forEach(k => PF[k] = ''); PF.dir = t.dataset.dir; ir('panel'); }
   else if ('hist' in t.dataset) historial();
