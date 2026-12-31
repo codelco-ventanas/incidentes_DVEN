@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la cuenta de quien está conectado (ver supabase.sql). */
 'use strict';
-const VERSION = '202612311100';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612311715';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -65,6 +65,11 @@ const ICON = {
   edit: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   open: '<svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/></svg>'
 };
+/* N° Flash: los de 2026 usan el número tal cual (57). Desde 2027 el número parte en 001 cada año y llega del Informe Flash
+   como año*1000 + número, para no repetir la llave: 2027001 se muestra 001-2027. */
+const anioF = id => id > 99999 ? Math.floor(id / 1000) : 2026;
+const nF = id => id > 99999 ? `${String(id % 1000).padStart(3, '0')}-${anioF(id)}` : String(id);
+const yF = id => id > 99999 ? ' y' : '';
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), err || msg.length > 80 ? 8000 : 3000); }
 function modal(title, text, buttons) {
   return new Promise(res => {
@@ -219,12 +224,12 @@ function vInicio() {
     fe = new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   head(fe.charAt(0).toUpperCase() + fe.slice(1), sal + (QUIEN ? ', ' + capit(QUIEN.split(' ')[0]) : ''));
   const A = all(), rec = [...A].sort((a, b) => (b.e.fecha || '').localeCompare(a.e.fecha || '') || b.e.id - a.e.id).slice(0, 7);
-  const ult = rec.map(({ e, k }) => `<button type="button" data-flash="${e.id}"><span class="av">${e.id}</span><span class="nt"><b>${esc(e.empresa || 'Sin empresa')}</b><small>${fmt(e.fecha)} · ${esc(capit(e.direccion || ''))} · ${k.n ? `${k.r}/${k.n} medidas realizadas` : 'sin medidas'}</small></span>${clChip(e.clasificacion)}</button>`).join('');
+  const ult = rec.map(({ e, k }) => `<button type="button" data-flash="${e.id}"><span class="av${yF(e.id)}">${nF(e.id)}</span><span class="nt"><b>${esc(e.empresa || 'Sin empresa')}</b><small>${fmt(e.fecha)} · ${esc(capit(e.direccion || ''))} · ${k.n ? `${k.r}/${k.n} medidas realizadas` : 'sin medidas'}</small></span>${clChip(e.clasificacion)}</button>`).join('');
   const porDir = DIRS.map(d => { const x = A.filter(a => a.e.direccion === d), n = x.reduce((t, a) => t + a.k.n, 0), r = x.reduce((t, a) => t + a.k.r, 0); return { d, ev: x.length, n, r, p: pct(r, n) }; }).filter(x => x.ev);
   const dials = porDir.map(x => `<button type="button" class="mini" data-dir="${esc(x.d)}" style="--ag:${pcCol(x.p)}"><span class="dw">${dial(x.p, pcCol(x.p))}<span class="v">${pctTxt(x.p)}</span></span><span class="n">${esc(capit(x.d))}</span><span class="p">${x.r}/${x.n} medidas · ${x.ev} evento${x.ev > 1 ? 's' : ''}</span></button>`).join('');
   const venc = A.filter(a => a.k.venc).sort((a, b) => b.k.venc - a.k.venc), inc = A.filter(a => !a.k.completa).sort((a, b) => b.e.id - a.e.id),
     adh = A.filter(a => a.e.calidad === 'PENDIENTE').sort((a, b) => b.e.id - a.e.id), totV = venc.reduce((t, a) => t + a.k.venc, 0);
-  const lista = (arr, f) => arr.length ? `<ul class="pl">${arr.slice(0, 6).map(a => `<li><button type="button" data-flash="${a.e.id}"><span class="fn">${a.e.id}</span><span class="em">${esc(a.e.empresa || '')}</span>${f(a)}</button></li>`).join('')}</ul>${arr.length > 6 ? `<p class="bigs">y ${arr.length - 6} más</p>` : ''}` : '<div class="empty">Nada pendiente</div>';
+  const lista = (arr, f) => arr.length ? `<ul class="pl">${arr.slice(0, 6).map(a => `<li><button type="button" data-flash="${a.e.id}"><span class="fn">${nF(a.e.id)}</span><span class="em">${esc(a.e.empresa || '')}</span>${f(a)}</button></li>`).join('')}</ul>${arr.length > 6 ? `<p class="bigs">y ${arr.length - 6} más</p>` : ''}` : '<div class="empty">Nada pendiente</div>';
   $('#view').innerHTML = `
   <div class="hg">
    <section class="cd dk"><div class="ch"><div><h3>Últimos eventos</h3><p>Los más recientes por fecha · clic para abrir la ficha</p></div><span class="tag">${EV.length} eventos registrados</span></div>
@@ -272,9 +277,9 @@ function tablaEventos() {
     ['ficha', 'Ficha'], ['inf', 'Informe final / RP / Zyght'], ['cum', 'Medidas correctivas'], [null, 'Abrir']];
   $('#vth').innerHTML = cols.map(([k, t]) => `<th ${k ? `data-sort="${k}"` : ''}>${esc(t)}${k === LF.sort ? `<span class="ar">${LF.dirn > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
   $$('#vth [data-sort]').forEach(th => th.onclick = () => { const k = th.dataset.sort; LF.dirn = LF.sort === k ? -LF.dirn : (k === 'id' || k === 'fecha' ? -1 : 1); LF.sort = k; tablaEventos(); });
-  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${marcar((e.empresa || '').toUpperCase(), palabras)}</td><td>${esc(capit(e.direccion || ''))}</td>
+  $('#vtb').innerHTML = A.map(({ e, k }) => `<tr data-flash="${e.id}"><td class="n${yF(e.id)}">${nF(e.id)}</td><td class="nw">${fmt(e.fecha)}</td><td>${marcar((e.empresa || '').toUpperCase(), palabras)}</td><td>${esc(capit(e.direccion || ''))}</td>
     <td class="c">${clChip(e.clasificacion)}</td><td class="ds"><div>${marcar(e.descripcion || '', soloCodelco ? [] : palabras)}</div></td><td class="c">${fichaChip(k.completa)}</td><td class="c">${infChip(e.informe_final)}</td>
-    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${e.id}">${ICON.open}</button></td></tr>${soloCodelco ? '' : coincidencias(e, palabras)}`).join('')
+    <td class="mc">${k.n ? `<div class="m1"><b>${k.n}</b> medida${k.n > 1 ? 's' : ''} · ${k.r} realizada${k.r === 1 ? '' : 's'}</div>${barra(k.cum)}<div class="m3">${k.venc ? `<span class="st nop">${k.venc} vencida${k.venc > 1 ? 's' : ''}</span>` : '<span class="sv">Sin vencidas</span>'}</div>` : '<span class="sv">Sin medidas</span>'}</td><td><button type="button" class="open" data-flash="${e.id}" title="Abrir / editar ficha" aria-label="Abrir ficha Flash ${nF(e.id)}">${ICON.open}</button></td></tr>${soloCodelco ? '' : coincidencias(e, palabras)}`).join('')
     || `<tr><td colspan="10"><div class="empty">No hay eventos con esos filtros</div></td></tr>`;
   $('#cnt').textContent = `${A.length} de ${EV.length} eventos`;
 }
@@ -284,12 +289,12 @@ function nuevoForm() { return { ev: { id: null, fecha: hoyISO() }, meds: [{}], v
 function vFicha(id) {
   if (id != null) {
     const e = EV.find(x => x.id === id);
-    if (!e) { head('Ficha', `Flash N° ${id}`); $('#view').innerHTML = `<div class="cd"><div class="empty">El Flash N° ${id} no existe o fue eliminado.</div><div class="ctas"><button class="cta lt" data-go="eventos">Volver a la lista</button></div></div>`; return; }
+    if (!e) { head('Ficha', `Flash N° ${nF(id)}`); $('#view').innerHTML = `<div class="cd"><div class="empty">El Flash N° ${nF(id)} no existe o fue eliminado.</div><div class="ctas"><button class="cta lt" data-go="eventos">Volver a la lista</button></div></div>`; return; }
     if (!FORM || FORM.ev.id !== id || !FORM.dirty) FORM = { ev: { ...e }, meds: (MED[id] || []).map(m => ({ ...m })), version: e.actualizado, dirty: false, nuevo: false };
   } else if (!FORM || !FORM.nuevo) FORM = nuevoForm();
   if (!FORM.meds.length) FORM.meds.push({});
   const e = FORM.ev, nuevo = FORM.nuevo;
-  head(nuevo ? 'Se asigna el siguiente N° Flash al guardar' : 'Ficha del evento', nuevo ? 'Nuevo evento' : `Flash N° ${e.id}`,
+  head(nuevo ? 'Se asigna el siguiente N° Flash al guardar' : 'Ficha del evento', nuevo ? 'Nuevo evento' : `Flash N° ${nF(e.id)}`,
     `<button type="button" class="cta ghost2 sm" data-go="eventos">${ICON.back} Volver a la lista de eventos</button>${nuevo ? '' : `<button type="button" class="cta danger sm" data-del>${ICON.trash} Eliminar evento</button>`}`);
   const opt = (list, v, ph = 'Elegir…') => `<option value="">${ph}</option>` + list.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('') + (v && !list.includes(v) ? `<option selected>${esc(v)}</option>` : '');
   const f = (k, lbl, inner, req = true, cls = '') => `<label class="fld ${cls}" data-fk="${k}"><span>${esc(lbl)}${req ? ' <em>*</em>' : ''}</span>${inner}</label>`;
@@ -299,7 +304,7 @@ function vFicha(id) {
   const empresas = [...new Set(EV.map(x => (x.empresa || '').toUpperCase()).filter(Boolean))].sort();
   $('#view').innerHTML = `
   <section class="cd sec">
-   <div class="fh" style="margin-bottom:14px"><span class="fnum">${nuevo ? '+' : e.id}</span><div style="flex:1"><div style="font:800 16px Montserrat" id="ftit"></div><div class="meta" id="fmeta"></div></div><div id="fchips" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end"></div></div>
+   <div class="fh" style="margin-bottom:14px"><span class="fnum${nuevo ? '' : yF(e.id)}">${nuevo ? '+' : nF(e.id)}</span><div style="flex:1"><div style="font:800 16px Montserrat" id="ftit"></div><div class="meta" id="fmeta"></div></div><div id="fchips" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end"></div></div>
    <div class="sbar">Identificación del evento</div>
    <div class="gr3" style="margin-bottom:12px">${f('fecha', 'Fecha del evento', dt('fecha'))}${f('empresa', 'Empresa', `<input type="text" data-k="empresa" class="up" list="dl-emp" value="${esc((e.empresa || '').toUpperCase())}" placeholder="Escribe o elige">`)}${f('direccion', 'Dirección / Superintendencia', sl('direccion', DIRS))}</div>
    <div class="gr4" style="margin-bottom:12px">${f('tipo', 'Tipo de incidente', sl('tipo', TIPOS.map(t => t[0])))}${f('clasificacion', 'CTP / STP / Incidente operacional', sl('clasificacion', CLASIF, 'sv'))}${f('asesor', 'Asesor del área', sl('asesor', ASESORES))}${f('responsable_inv', 'Responsable de la investigación', tx('responsable_inv', 'up'))}</div>
@@ -420,7 +425,7 @@ async function guardar(forzar) {
     }
     await cargar();
     const nuevo = FORM.nuevo; FORM.dirty = false; FORM = null;
-    toast(nuevo ? `Evento guardado como Flash N° ${r.id}` : `Flash N° ${r.id} guardado`);
+    toast(nuevo ? `Evento guardado como Flash N° ${nF(r.id)}` : `Flash N° ${nF(r.id)} guardado`);
     if (nuevo) { SKIP = true; location.hash = '#/flash/' + r.id; PREV = location.hash; }
     render(); return true;
   } catch (err) { console.error(err); toast('No se pudo guardar: ' + (err.message || err), true); setLive(false); return false; }
@@ -501,7 +506,7 @@ function vAdherencia() {
   const draw = () => {
     const A = filtroPanel(), pen = A.filter(a => a.e.calidad === 'PENDIENTE'), ok = A.filter(a => a.e.calidad === 'REALIZADO'), ap = pen.length + ok.length, p = pct(ok.length, ap);
     const kt = (l, b, sub, c) => `<div class="kt2" style="--c:${c}"><small>${l}</small><b>${b}</b><span>${sub}</span></div>`;
-    const tabla = arr => arr.length ? `<div style="overflow-x:auto"><table class="ct"><thead><tr><th>N° Flash</th><th>Fecha</th><th>Empresa</th><th>Metodología</th><th>Asesor del área</th></tr></thead><tbody>${arr.sort((a, b) => b.e.id - a.e.id).map(({ e }) => `<tr data-flash="${e.id}" style="cursor:pointer"><td style="font:800 14px Montserrat;color:${C.te}">${e.id}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc(e.empresa || '')}</td><td>${esc(e.metodologia || '')}</td><td>${esc(e.asesor || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Ninguno</div>';
+    const tabla = arr => arr.length ? `<div style="overflow-x:auto"><table class="ct"><thead><tr><th>N° Flash</th><th>Fecha</th><th>Empresa</th><th>Metodología</th><th>Asesor del área</th></tr></thead><tbody>${arr.sort((a, b) => b.e.id - a.e.id).map(({ e }) => `<tr data-flash="${e.id}" style="cursor:pointer"><td class="nw" style="font:800 14px Montserrat;color:${C.te}">${nF(e.id)}</td><td class="nw">${fmt(e.fecha)}</td><td>${esc(e.empresa || '')}</td><td>${esc(e.metodologia || '')}</td><td>${esc(e.asesor || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Ninguno</div>';
     $('#view').innerHTML = filtrosPanel() + `<p class="meta" style="margin:-4px 0 14px">Aplica a los eventos investigados con ICAM o ICAM abreviado (o donde se marcó la verificación). Clic en un evento para abrir su ficha y registrar la verificación.</p>
      <div class="adh">${kt('Aplica', ap, 'eventos que requieren verificación', C.ink)}${kt('Realizadas (OK)', ok.length, ap ? pctTxt(ok.length / ap) + ' de las que aplican' : '', C.ok)}${kt('Pendientes', pen.length, ap ? pctTxt(pen.length / ap) + ' de las que aplican' : '', C.or)}${kt('Cumplimiento', pctTxt(p), !ap ? 'Sin eventos que apliquen' : pen.length ? `Faltan ${pen.length} por verificar` : 'Todas realizadas', pcCol(p))}</div>
      <div class="al2"><section class="cd"><div class="lh no">PENDIENTES DE VERIFICACIÓN · ${pen.length}</div>${tabla(pen)}</section><section class="cd"><div class="lh ok">VERIFICACIÓN REALIZADA (OK) · ${ok.length}</div>${tabla(ok)}</section></div>`;
@@ -534,7 +539,7 @@ async function historial() {
       else if (h.accion === 'eliminar') det = `Se eliminó: ${esc(a.empresa || '')} · ${fmt(a.fecha)} · ${(a.medidas || []).length} medidas`;
       else det = `Carga inicial: ${h.detalle?.eventos || ''} eventos y ${h.detalle?.medidas || ''} medidas desde el Excel`;
       const ic = { crear: ICON.plus, editar: ICON.edit, eliminar: ICON.trash, carga: ICON.dl }[h.accion] || ICON.edit;
-      const tit = h.accion === 'carga' ? 'Carga inicial' : `${{ crear: 'Creó', editar: 'Editó', eliminar: 'Eliminó' }[h.accion]} Flash N° ${h.evento_id}`;
+      const tit = h.accion === 'carga' ? 'Carga inicial' : `${{ crear: 'Creó', editar: 'Editó', eliminar: 'Eliminó' }[h.accion]} Flash N° ${nF(h.evento_id)}`;
       out += `<div class="lgi"><span class="lgic ${h.accion}">${ic}</span><div><div class="lgti">${esc(tit)}<time>${d.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}</time></div><div class="lgd1">${h.quien ? `<b>${esc(h.quien)}</b> · ` : ''}${det}${h.accion !== 'eliminar' && h.evento_id ? ` · <a data-flash="${h.evento_id}">abrir</a>` : ''}</div></div></div>`;
     });
     $('#lgb').innerHTML = out || '<div class="empty">Sin cambios registrados</div>';
@@ -544,7 +549,8 @@ const cerrarHist = () => { $('#lgs').hidden = true; $('#lgd').hidden = true; };
 
 /* ---------------- EXCEL ----------------
    Se descarga el mismo libro del equipo (plantilla_incidentes.xlsx: Eventos, Panel, fichas Flash, gráficos y fórmulas)
-   con los datos de la página escritos en cada ficha. Excel recalcula todo al abrirlo. */
+   con los datos de la página escritos en cada ficha. Excel recalcula todo al abrirlo.
+   Un libro por año, porque el N° Flash parte en 001 cada año. La plantilla es la de 2026; adaptarAnio la pasa al año pedido. */
 const XCELLS = { fecha: ['B8', 'd'], empresa: ['D8'], direccion: ['G8'], tipo: ['B10'], clasificacion: ['D10'], asesor: ['E10'], responsable_inv: ['H10'],
   descripcion: ['B12'], nota_estado: ['D15'], nota_num: ['E15'], arbol: ['D17'], calificacion: ['E17'], metodologia: ['D19'], informe_final: ['D21'],
   entrega_informe: ['E21', 'd'], calidad: ['D23'] };
@@ -560,11 +566,28 @@ function setCell(doc, ref, val, isDate) {
   if (!c) { c = doc.createElementNS(NS, 'c'); c.setAttribute('r', ref); const nx = [...row.children].find(x => colNum(x.getAttribute('r')) > colNum(ref)); row.insertBefore(c, nx || null); }
   while (c.firstChild) c.removeChild(c.firstChild);
   c.removeAttribute('t');
-  if (isDate && /^\d{4}-\d{2}-\d{2}$/.test(val)) { const v = doc.createElementNS(NS, 'v'); v.textContent = serial(val); c.appendChild(v); }
+  if (isDate === 'n') { const v = doc.createElementNS(NS, 'v'); v.textContent = String(val); c.appendChild(v); }
+  else if (isDate && /^\d{4}-\d{2}-\d{2}$/.test(val)) { const v = doc.createElementNS(NS, 'v'); v.textContent = serial(val); c.appendChild(v); }
   else { c.setAttribute('t', 'inlineStr'); const is = doc.createElementNS(NS, 'is'), t = doc.createElementNS(NS, 't'); t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = String(val); is.appendChild(t); c.appendChild(is); }
 }
 const cargarScript = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('no se pudo cargar ' + src)); document.head.appendChild(s); });
+async function adaptarAnio(zip, hoja, Y) {
+  const abrir = async p => new DOMParser().parseFromString(await zip.file(p).async('string'), 'application/xml'),
+    cerrar = (p, doc) => zip.file(p, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(doc).replace(/^<\?xml[^>]*>\s*/, ''));
+  for (const [n, p] of Object.entries(hoja)) {
+    let x = (await zip.file(p).async('string')).replace(/(©|&#169;) 2026 /g, `$1 ${Y} `).replace('INCIDENTES DVEN 2026', `INCIDENTES DVEN ${Y}`);
+    if (/^Flash \d+$/.test(n)) x = x.replace(/(FLASH N(?:°|&#176;) )(\d+)/g, (m, a, k) => `${a}${k.padStart(3, '0')}-${Y}`);
+    if (n === 'Eventos') x = x.replace('<col width="8" customWidth="1"', '<col width="11.5" customWidth="1"');   // para que quepa 001-2027
+    zip.file(p, x);
+  }
+  const calc = await abrir(hoja.Calc); for (let i = 1; i <= 100; i++) setCell(calc, 'C' + (i + 1), nF(Y * 1000 + i)); cerrar(hoja.Calc, calc);
+  const li = await abrir(hoja.Listas); setCell(li, 'L2', Y, 'n');
+  [...FERIADOS].filter(f => f.startsWith(Y + '-')).forEach((f, i) => setCell(li, 'S' + (18 + i), f, true)); cerrar(hoja.Listas, li);
+}
 async function excel() {
+  const anios = [...new Set(EV.map(e => anioF(e.id)))].sort((a, b) => b - a); let Y = anios[0] || 2026;
+  if (anios.length > 1) Y = await modal('¿De qué año quieres el Excel?', 'Cada año tiene su propio libro, porque el N° Flash parte en 001 cada año.', [...anios.map(a => ({ t: `Flash ${a}`, v: a })), { t: 'Cancelar', v: 0, cls: 'ghost2' }]);
+  if (!Y) return;
   toast('Preparando el Excel…');
   if (!window.JSZip) await cargarScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
   const res = await fetch('plantilla_incidentes.xlsx', { cache: 'no-cache' });
@@ -574,18 +597,24 @@ async function excel() {
   const rels = new DOMParser().parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
   const target = {}; [...rels.getElementsByTagName('Relationship')].forEach(r => { target[r.getAttribute('Id')] = 'xl/' + r.getAttribute('Target').replace(/^\/?(xl\/)?/, ''); });
   const hoja = {}; [...wbx.getElementsByTagNameNS(NS, 'sheet')].forEach(s => { hoja[s.getAttribute('name')] = target[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')]; });
+  /* la plantilla quedó guardada con un filtro puesto en la lista y filas ocultas: se quitan para que se vea todo */
+  for (const [n, p] of Object.entries(hoja)) if (n === 'Eventos' || n.startsWith('Flash ')) {
+    const x = await zip.file(p).async('string'), y = x.replace(/<filterColumn\b[\s\S]*?<\/filterColumn>/g, '').replace(/(<row\b[^>]*?) hidden="1"/g, '$1');
+    if (y !== x) zip.file(p, y);
+  }
+  if (Y !== 2026) await adaptarAnio(zip, hoja, Y);   // antes de escribir los eventos, para no tocar sus textos
   const fuera = [], recortadas = [];
-  for (const e of [...EV].sort((a, b) => a.id - b.id)) {
-    const path = hoja['Flash ' + e.id]; if (!path) { fuera.push(e.id); continue; }
+  for (const e of EV.filter(x => anioF(x.id) === Y).sort((a, b) => a.id - b.id)) {
+    const path = hoja['Flash ' + (e.id > 99999 ? e.id % 1000 : e.id)]; if (!path) { fuera.push(nF(e.id)); continue; }
     const doc = new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml');
     Object.entries(XCELLS).forEach(([k, [ref, d]]) => { const v = e[k]; if (v != null && String(v).trim() !== '') setCell(doc, ref, v, d); });
     const ms = (MED[e.id] || []).filter(m => !medVacia(m));
-    if (ms.length > 15) recortadas.push(e.id);
+    if (ms.length > 15) recortadas.push(nF(e.id));
     ms.slice(0, 15).forEach((m, i) => XMED.forEach(([k, col, d]) => { const v = m[k]; if (v != null && String(v).trim() !== '') setCell(doc, col + (28 + i), v, d); }));
     zip.file(path, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + new XMLSerializer().serializeToString(doc).replace(/^<\?xml[^>]*>\s*/, ''));
   }
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Incidentes_DVEN_${hoyISO()}.xlsx`; document.body.appendChild(a); a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Incidentes_DVEN_${anios.length > 1 ? Y + '_al_' : ''}${hoyISO()}.xlsx`; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   let msg = 'Excel descargado. Al abrirlo, si Excel lo pide, presiona «Habilitar edición» para que se calcule.';
   if (fuera.length) msg += ` No caben en el Excel (más de 100 fichas): Flash ${fuera.join(', ')}.`;
@@ -607,8 +636,8 @@ document.addEventListener('click', async ev => {
   else if ('desc' in t.dataset) { if (await modal('¿Descartar los cambios?', 'La ficha vuelve a como estaba guardada.', [{ t: 'Descartar', v: 1, cls: 'danger' }, { t: 'Seguir editando', v: 0, cls: 'ghost2' }])) { FORM = null; render(); } }
   else if ('del' in t.dataset) {
     const id = FORM.ev.id;
-    if (!(await modal(`¿Eliminar el Flash N° ${id}?`, 'Se borra la ficha con todas sus medidas correctivas. Queda registrado en Últimas modificaciones.', [{ t: 'Eliminar', v: 1, cls: 'danger' }, { t: 'Cancelar', v: 0, cls: 'ghost2' }]))) return;
-    try { await rpc('inc_eliminar', { p_id: id }); FORM = null; await cargar(); toast(`Flash N° ${id} eliminado`); ir('eventos'); } catch (e) { toast('No se pudo eliminar: ' + e.message, true); }
+    if (!(await modal(`¿Eliminar el Flash N° ${nF(id)}?`, 'Se borra la ficha con todas sus medidas correctivas. Queda registrado en Últimas modificaciones.', [{ t: 'Eliminar', v: 1, cls: 'danger' }, { t: 'Cancelar', v: 0, cls: 'ghost2' }]))) return;
+    try { await rpc('inc_eliminar', { p_id: id }); FORM = null; await cargar(); toast(`Flash N° ${nF(id)} eliminado`); ir('eventos'); } catch (e) { toast('No se pudo eliminar: ' + e.message, true); }
   }
   else if ('addm' in t.dataset) { FORM.meds.push({}); filasMedidas(); refrescarFicha(); $$('#mtb tr').pop().querySelector('textarea').focus(); }
   else if ('delm' in t.dataset) {
@@ -725,7 +754,7 @@ async function cerrarSesion() {
   cerrarMenu();
   if (FORM && FORM.dirty && !(await modal('Tienes cambios sin guardar', 'Si cierras la sesión ahora, se pierden.', [{ t: 'Cerrar sesión igual', v: 1, cls: 'danger' }, { t: 'Seguir editando', v: 0, cls: 'ghost2' }]))) return;
   await llamar('mup_salir', {}).catch(() => { });
-  salir('Cerraste tu sesión, también en el MUP y en el Reporte de Incidentes.', false, true);
+  salir('Cerraste tu sesión, también en el MUP y en el Informe Flash.', false, true);
 }
 /* si se publicó una versión nueva de la página, recargarla sola (cuando no hay cambios sin guardar) */
 async function revisarVersion() {
