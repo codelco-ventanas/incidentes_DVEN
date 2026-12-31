@@ -2,7 +2,7 @@
    Página estática (GitHub Pages) + Supabase. Las tablas son privadas: todo pasa por funciones
    que validan la cuenta de quien está conectado (ver supabase.sql). */
 'use strict';
-const VERSION = '202612311830';   /* debe coincidir con version.txt y con ?v= en index.html */
+const VERSION = '202612311930';   /* debe coincidir con version.txt y con ?v= en index.html */
 const SUPABASE_URL = 'https://tsobrsncdktekjjfdnaf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_S7CUosrgZrqYTfnLZqHYPg_dUhNKkeK';
 
@@ -593,10 +593,13 @@ async function excel() {
   const rels = new DOMParser().parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
   const target = {}; [...rels.getElementsByTagName('Relationship')].forEach(r => { target[r.getAttribute('Id')] = 'xl/' + r.getAttribute('Target').replace(/^\/?(xl\/)?/, ''); });
   const hoja = {}; [...wbx.getElementsByTagNameNS(NS, 'sheet')].forEach(s => { hoja[s.getAttribute('name')] = target[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')]; });
-  /* la plantilla quedó guardada con un filtro puesto en la lista y filas ocultas: se quitan para que se vea todo */
-  for (const [n, p] of Object.entries(hoja)) if (n === 'Eventos' || n.startsWith('Flash ')) {
-    const x = await zip.file(p).async('string'), y = x.replace(/<filterColumn\b[\s\S]*?<\/filterColumn>/g, '').replace(/(<row\b[^>]*?) hidden="1"/g, '$1');
-    if (y !== x) zip.file(p, y);
+  /* la plantilla quedó guardada con un filtro puesto en la lista y filas ocultas: se quitan para que se vea todo.
+     Tampoco va su botón «Agregar nuevo evento»: los eventos llegan solos desde el Informe Flash */
+  const sinBoton = { Eventos: /<c r="([BCD]4)"[^>]*>[\s\S]*?<\/c>/g, Panel: /<c r="([EFG]4)"[^>]*>[\s\S]*?<\/c>/g };
+  for (const [n, p] of Object.entries(hoja)) if (sinBoton[n] || n.startsWith('Flash ')) {
+    let y = await zip.file(p).async('string'); y = y.replace(/<filterColumn\b[\s\S]*?<\/filterColumn>/g, '').replace(/(<row\b[^>]*?) hidden="1"/g, '$1').replace('FICHA DISPONIBLE: completa los datos para registrar el evento', 'SIN EVENTO REGISTRADO');
+    if (sinBoton[n]) y = y.replace(sinBoton[n], '<c r="$1" s="103"/>');
+    zip.file(p, y);
   }
   if (Y !== 2026) await adaptarAnio(zip, hoja, Y);   // antes de escribir los eventos, para no tocar sus textos
   const fuera = [], recortadas = [];
